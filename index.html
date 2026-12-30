@@ -113,6 +113,8 @@ button{border-radius:0;border:1px solid #6fbf7388}
 button.on{border:2px solid var(--sel);color:var(--sel)}
 canvas:not(#map){filter:sepia(.18) saturate(.95) contrast(1.12) brightness(1.05)}
 #crt{position:fixed;inset:0;z-index:9;pointer-events:none;background:repeating-linear-gradient(to bottom,transparent 0 2px,#0002 2px 3px),repeating-linear-gradient(to right,#ff000004 0 1px,#00ff0004 1px 2px,#0000ff04 2px 3px);box-shadow:inset 0 0 50px 8px #0009}
+body.fp #crt{background:repeating-linear-gradient(to bottom,transparent 0 1px,#0007 1px 3px),repeating-linear-gradient(to right,#ff00000a 0 1px,#00ff000a 1px 2px,#0000ff0a 2px 3px);box-shadow:inset 0 0 90px 22px #000d}
+body.fp canvas:not(#map){filter:sepia(.22) saturate(.78) contrast(1.2) brightness(.97)}
 #crt::after{content:'';position:absolute;left:0;right:0;top:0;height:18%;background:linear-gradient(transparent,#b6f2a814,transparent);animation:sweep 6s linear infinite}
 @keyframes sweep{from{transform:translateY(-100%)}to{transform:translateY(600%)}}
 @media (prefers-reduced-motion:reduce){#crt::after{display:none}}
@@ -1021,13 +1023,13 @@ if(us.length!==9||!us.every(a=>ok(a[0],TY.length)&&ok(a[1],EQ.length)&&ok(a[2],A
 const sq=[0,1,2].map(i=>us.slice(i*3,i*3+3).map(a=>({t:a[0],q:a[1],ar:a[2],w2:a[3],a:+a[4]||0,e:+a[5]||0,g:+a[6]||0,m:+a[7]||0,own:a[8]?{m:a[8][0].filter(v=>ok(v,TY.length)),w:a[8][1].filter(v=>ok(v,EQ.length)),b:a[8][2].filter(v=>ok(v,MW.length))}:undefined})));
 const s0=+st||1,e0=+ex||1,total=Math.max(1,s0>20?s0:(s0>=20&&e0>1?20+(e0-1):s0));data={...data,squads:sq,st:{story:Math.min(20,total),ex:Math.max(1,total-20)},mode:'story',lead:lead.map(v=>ok(v,3)?v:0),start:start.map(v=>ok(v,3)?v:1),pol:pol.map(v=>ok(v,3)?v:0),swapped:true,btbV2:2,btb:btbVer?(ok(btbV,13)?btbV:0):(ok(btbV,7)?Math.min(12,btbV*2):0)};data.stage=total;save();return true}catch(e){return false}}
 function saveQR(){const m=screen(),qr=qrcode(0,'L');qr.addData(pack(),'Byte');qr.make();
-const n=qr.getModuleCount(),k=Math.max(3,Math.floor(560/n)),qw=n*k,W=qw+96,MX=44,mem=data.squads.flat();
+const n=qr.getModuleCount(),k=Math.max(4,Math.floor(840/n)),qw=n*k,qpad=Math.max(24,4*k),W=qw+Math.max(96,qpad*2+16),MX=44,mem=data.squads.flat();
 const rawLv=v=>Math.min(30,Math.floor(Math.sqrt((v||0)/2.5)));let lvSum=0;mem.forEach(d=>U.forEach(kk=>lvSum+=rawLv(d[kk])));
 const grow=lvSum/(30*4*Math.max(1,mem.length)),oSet={m:new Set(),w:new Set(),b:new Set()};
 CAT.forEach(cc=>{if(!cc[4])return;const key=cc[4];cc[3].forEach(i=>oSet[key].add(i));mem.forEach(d=>{oSet[key].add(d[cc[0]]);if(d.own)(d.own[key]||[]).forEach(i=>oSet[key].add(i))})});
 const ownCnt=oSet.m.size+oSet.w.size+oSet.b.size,allCnt=TY.length+EQ.length+MW.length,eqR=allCnt?ownCnt/allCnt:0;
 const stC=Math.min(40,Math.max(0,(data.stage|0)-1)),btC=Math.min(12,Math.max(0,data.btb|0)),ach=(stC/40+btC/12)/2,ful=(grow+eqR)/2,pc=v=>Math.round(v*100)+'%';
-const lw=W-150,lh=Math.round(lw*299/900),H=28+lh+18+126+14+216+20+qw+40+28+26+16+14;
+const lw=W-150,lh=Math.round(lw*299/900),H=28+lh+18+126+14+216+20+qw+qpad*2+28+26+16+14;
 const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
 const rr=(a,b,w2,h2,r)=>{x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w2,b,a+w2,b+h2,r);x.arcTo(a+w2,b+h2,a,b+h2,r);x.arcTo(a,b+h2,a,b,r);x.arcTo(a,b,a+w2,b,r);x.closePath()};
 const bar=(a,b,v,col)=>{x.fillStyle='#1d2a24';rr(a,b,W-MX*2,14,7);x.fill();if(v>0.005){x.fillStyle=col;rr(a,b,Math.max(14,(W-MX*2)*Math.min(1,v)),14,7);x.fill()}};
@@ -1045,7 +1047,7 @@ y+=14;const pTop=y;x.fillStyle='#10231a';rr(26,pTop,W-52,216,10);x.fill();x.stro
 row(pTop+18,'作戦達成率',ach,'ストーリー '+stC+'ステージクリア　・　BTB '+btC+'ステージクリア','#ffb347');
 row(pTop+114,'部隊充足率',ful,'成長率 '+pc(grow)+'　・　装備取得率 '+pc(eqR)+'（'+ownCnt+'種取得）','#b6f2a8');
 y+=216;
-y+=20;const qx=(W-qw)/2;x.fillStyle='#fff';rr(qx-20,y,qw+40,qw+40,10);x.fill();x.fillStyle='#000';for(let a=0;a<n;a++)for(let b=0;b<n;b++)if(qr.isDark(a,b))x.fillRect(qx+b*k,y+20+a*k,k,k);y+=qw+40;
+y+=20;const qx=(W-qw)/2;x.fillStyle='#fff';rr(qx-qpad,y,qw+qpad*2,qw+qpad*2,10);x.fill();x.fillStyle='#000';for(let a=0;a<n;a++)for(let b=0;b<n;b++)if(qr.isDark(a,b))x.fillRect(qx+b*k,y+qpad+a*k,k,k);y+=qw+qpad*2;
 const dt=new Date(),ds=dt.getFullYear()+'/'+String(dt.getMonth()+1).padStart(2,'0')+'/'+String(dt.getDate()).padStart(2,'0')+' '+String(dt.getHours()).padStart(2,'0')+':'+String(dt.getMinutes()).padStart(2,'0');
 x.textAlign='center';x.fillStyle='#8fae94';x.font='16px sans-serif';x.fillText('タイトル画面の「つづきから」→「セーブQRを読み込む」で再開できます',W/2,y+22);
 x.fillStyle='#5f7a63';x.fillText('発行：'+ds,W/2,y+48);
@@ -1053,8 +1055,21 @@ x.fillStyle='#ff9d2e';x.fillRect(0,H-14,W,14)};
 const done=()=>{el('div','画像を長押しして保存してください（保存できない場合はスクリーンショット）');el('div','<img class="qr" alt="セーブQR" src="'+c.toDataURL('image/png')+'">');btn(m,'戻る',modes,'back')};
 const lm=LOGO.match(/src="([^"]+)"/);
 if(lm){const li=new Image();li.onload=()=>{draw(li);done()};li.onerror=()=>{draw(null);done()};li.src=lm[1]}else{draw(null);done()}}
-function loadQR(){const f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>{const file=f.files[0];if(!file)return;const img=new Image();img.onload=()=>{let text=null;for(const size of [1200,900,700]){const k=Math.min(1,size/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=img.width*k|0;c.height=img.height*k|0;const x=c.getContext('2d');x.drawImage(img,0,0,c.width,c.height);const r=jsQR(x.getImageData(0,0,c.width,c.height).data,c.width,c.height);if(r){text=r.binaryData?new TextDecoder().decode(new Uint8Array(r.binaryData)):r.data;break}}
-if(text&&unpack(text)){onTitle=false;onMenu=false;onBattle=false;try{medics()}catch(e){}modes();const b2=banner('セーブデータを読み込みました');setTimeout(()=>b2.remove(),1800)}else{const b=banner('読み込めませんでした');setTimeout(()=>b.remove(),2200)}};img.src=URL.createObjectURL(file)};f.click()}
+function decodeQR(img){const W=img.naturalWidth||img.width,H=img.naturalHeight||img.height;if(!W||!H||typeof jsQR!=='function')return null;
+const att=(sx,sy,sw,sh,sc,bin)=>{const w=Math.max(1,Math.round(sw*sc)),h=Math.max(1,Math.round(sh*sc));if(w<40||h<40||w*h>12000000)return null;const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});if(!x)return null;x.imageSmoothingEnabled=sc!==1;x.imageSmoothingQuality='high';x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(img,sx,sy,sw,sh,0,0,w,h);let d;try{d=x.getImageData(0,0,w,h)}catch(e){return null}if(bin){const a=d.data;for(let i=0;i<a.length;i+=4){const v=(a[i]*77+a[i+1]*150+a[i+2]*29)>>8;a[i]=a[i+1]=a[i+2]=v>135?255:0}}try{const r=jsQR(d.data,w,h,{inversionAttempts:'attemptBoth'});if(r)return r.binaryData&&r.binaryData.length?new TextDecoder().decode(new Uint8Array(r.binaryData)):r.data}catch(e){}return null};
+const M=Math.max(W,H),scs=[1];if(M>1500)scs.push(1500/M);if(M>1100)scs.push(1100/M);if(M<1500)scs.push(Math.min(3,1500/M));
+for(const s of scs){const t=att(0,0,W,H,s,false);if(t)return t}
+for(const s of scs){const t=att(0,0,W,H,s,true);if(t)return t}
+const tiles=[[.22,.22,.56,.56],[0,0,.58,.58],[.42,0,.58,.58],[0,.42,.58,.58],[.42,.42,.58,.58],[.25,0,.5,1],[0,.3,1,.55]];
+for(const tl of tiles){const sx=W*tl[0],sy=H*tl[1],sw=W*tl[2],sh=H*tl[3],s2=Math.min(2.5,1300/Math.max(sw,sh));const t=att(sx,sy,sw,sh,s2,false)||att(sx,sy,sw,sh,s2,true);if(t)return t}
+return null}
+function loadQR(){if(typeof jsQR!=='function'){const b=banner('読み取り機能を読み込めませんでした。通信環境の良い場所で開き直してください');setTimeout(()=>b.remove(),3200);return}
+const f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>{const file=f.files&&f.files[0];if(!file)return;const url=URL.createObjectURL(file),img=new Image();
+img.onload=()=>{URL.revokeObjectURL(url);let text=null;try{text=decodeQR(img)}catch(e){}
+if(text&&unpack(text)){onTitle=false;onMenu=false;onBattle=false;try{medics()}catch(e){}modes();const b2=banner('セーブデータを読み込みました');setTimeout(()=>b2.remove(),1800)}
+else{const b=banner(text?'QRは読めましたが、セーブデータとして認識できませんでした':'画像からQRコードが見つかりませんでした');setTimeout(()=>b.remove(),2800)}};
+img.onerror=()=>{URL.revokeObjectURL(url);const b=banner('画像を開けませんでした。別の画像で試してください');setTimeout(()=>b.remove(),2800)};
+img.src=url};f.click()}
 function modes(unlock){onTitle=false;bgmSync();const m=screen(),h=el('b','作戦選択');h.style.marginTop='auto';
 if(unlock===true){const u=el('b','レベル上限が30まで解放された！');u.style.cssText='color:var(--sel);font-size:17px';el('div','ストーリー編を制覇した。これからは学習Lv30まで成長できる。')}
 el('div',phaseName()+'　第'+phaseLocal()+'話');
@@ -1290,7 +1305,7 @@ for(let j=0;j<w;j++)for(let i=0;i<w;i++){const nx=(h(i-1,j)-h(i+1,j))*k,ny=(h(i,
 let envRT;
 function setEnv(col){const sc=new THREE.Scene(),geo=new THREE.SphereGeometry(10,24,16),P=geo.attributes.position,a=[],top=new THREE.Color(col[0]),mid=new THREE.Color(col[1]),low=new THREE.Color(0x3a3028);for(let i=0;i<P.count;i++){const y=P.getY(i)/10,c=y>0?mid.clone().lerp(top,y):mid.clone().lerp(low,Math.min(1,-y*3));a.push(c.r,c.g,c.b)}geo.setAttribute('color',new THREE.Float32BufferAttribute(a,3));sc.add(new THREE.Mesh(geo,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide,toneMapped:false})));
 const gen=new THREE.PMREMGenerator(R);if(envRT)envRT.dispose();envRT=gen.fromScene(sc,.04);S.environment=envRT.texture;gen.dispose()}
-let hq=localStorageGet()!=='0',rt,brt,blurA,blurB,refl,slow=0,frames=0;
+let qLv=(()=>{try{const q=localStorage.getItem('f9-q');if(q!==null&&q!=='')return Math.min(2,Math.max(0,parseInt(q,10)||0));return localStorage.getItem('f9-hq')==='0'?1:2}catch(e){return 2}})(),hq=qLv===2,curPR=Math.min(devicePixelRatio||1,1.5),lastRun=0,rt,brt,blurA,blurB,refl,slow=0,frames=0;
 function localStorageGet(){try{return localStorage.getItem('f9-hq')}catch(e){return null}}
 const quadCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1),quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2)),quadScene=new THREE.Scene();quadScene.add(quad);
 const VS='varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}';
@@ -1323,13 +1338,14 @@ R.setRenderTarget(rt);R.render(S,C);
 bright.uniforms.t.value=rt.texture;pass(bright,brt);for(const k of [1,2.2]){blur.uniforms.t.value=brt.texture;blur.uniforms.d.value.set(k/brt.width,0);pass(blur,blurB);blur.uniforms.t.value=blurB.texture;blur.uniforms.d.value.set(0,k/brt.height);pass(blur,brt)}
 const u=comp.uniforms;u.t.value=rt.texture;u.b.value=brt.texture;u.z.value=rt.depthTexture;u.ip.value.copy(C.projectionMatrixInverse);u.cw.value.copy(C.matrixWorld);u.cp.value.copy(C.position);u.time.value=(performance.now()/1000)%100;
 {const tg=cine?(cine.boom?cine.v:cine.k).g.position:look,d=C.position.distanceTo(tg),H=rt.height;u.fd.value=d;u.dof.value=Math.max(0,Math.min(1,(46-d)/24));u.px.value.set(H*.006/rt.width,.006)}if(S.fog)u.fc.value.copy(S.fog.color);pass(comp,null);const bg=S.background;S.background=null;R.autoClear=false;C.layers.set(1);R.render(S,C);C.layers.set(0);R.autoClear=true;S.background=bg}
-const gq=document.createElement('button');gq.id='gq';const gqText=()=>gq.textContent=hq?'画質 高':'画質 軽';gq.onclick=()=>{hq=!hq;window.noauto=true;try{localStorage.setItem('f9-hq',hq?'1':'0')}catch(e){}gqText()};gqText();document.body.appendChild(gq);
-function loop(t){requestAnimationFrame(loop);const dt=Math.min((t-last)/1000,.05);last=t;if(run&&!paused){update(dt*.4*gameSpd);if(run||lastKill){hist.push(pose());if(hist.length>110)hist.shift()}}
+const gq=document.createElement('button');gq.id='gq';const gqText=()=>gq.textContent='画質 '+['低','中','高'][qLv];gq.onclick=()=>{qLv=qLv===0?2:qLv-1;hq=qLv===2;window.noauto=true;try{localStorage.setItem('f9-q',''+qLv)}catch(e){}gqText()};gqText();document.body.appendChild(gq);
+function loop(t){requestAnimationFrame(loop);if(qLv===0&&t-lastRun<31)return;lastRun=t;const dt=Math.min((t-last)/1000,.05);last=t;if(run&&!paused){update(dt*.4*gameSpd);if(run||lastKill){hist.push(pose());if(hist.length>110)hist.shift()}}
 if(cine)cineStep(dt);fxStep(paused?0:cine?dt*.4:dt*.7*gameSpd);repairFxStep(paused?0:dt);spFxStep(paused?0:dt);if(!cine&&!paused&&(run||document.body.classList.contains('cine')))downStep(run?dt*.4*gameSpd:dt);
 if(run&&follow&&camFP&&followUnit&&followUnit.hp>0){followUnit.body.updateWorldMatrix(true,false);const hp2=followUnit.body.localToWorld(new THREE.Vector3(.06,.98,.12)),fy2=followUnit.g.rotation.y+followUnit.body.rotation.y+(followUnit.hYaw||0);C.position.copy(hp2);C.lookAt(hp2.x+Math.sin(fy2)*10,hp2.y-(followUnit.hPit!==undefined?Math.tan(followUnit.hPit)*10:.4),hp2.z+Math.cos(fy2)*10)}else if(run&&follow){if(camFP){camFP=false;if(followUnit)followUnit.g.visible=true;if($('cm'))$('cm').innerHTML='視点<br>追従'}let q=squads[sel];if(!q.units.some(u=>u.hp>0)){const i=squads.findIndex(q=>!q.team&&q.units.some(u=>u.hp>0));if(i>=0){sel=i;q=squads[i];refresh()}}
 const a=followUnit&&followUnit.hp>0?[followUnit]:q.units.filter(u=>u.hp>0);if(a.length){const c=new THREE.Vector3();a.forEach(u=>c.add(u.g.position));c.divideScalar(a.length).setY(1);look.lerp(c,Math.min(1,dt*3));if(!paused&&!cine&&performance.now()-lastOp>3000){let vx=0,vz=0;a.forEach(u=>{vx+=u.v.x;vz+=u.v.z});vx/=a.length;vz/=a.length;if(vx*vx+vz*vz>.36)yaw=turnTo(yaw,Math.atan2(-vx,-vz),dt*.45)}cam()}}loopSound();if(run)drawHud(dt);sunStep();smokeStep(paused?0:dt);lockStep();rings();
-const wf=(run&&follow&&camFP&&hq)?75:50;if(C.fov!==wf){C.fov=wf;C.updateProjectionMatrix()}if(shake>.01){const o=C.position.clone();C.position.x+=(Math.random()-.5)*shake*1.4;C.position.y+=(Math.random()-.5)*shake*1.4;post();C.position.copy(o);shake*=Math.exp(-7*dt)}else post();
-if(hq&&run&&!paused&&!window.noauto){frames++;if(dt>.045)slow++;if(frames>180){if(slow>120){hq=false;gqText()}frames=slow=0}}}
+const wf=(run&&follow&&camFP&&hq)?75:50;if(C.fov!==wf){C.fov=wf;C.updateProjectionMatrix()}
+const fpOn=!!(run&&follow&&camFP&&followUnit&&followUnit.hp>0);document.body.classList.toggle('fp',fpOn);const wantPR=(qLv===0?.6:Math.min(devicePixelRatio||1,1.5))*(fpOn?.72:1);if(Math.abs(wantPR-curPR)>.01){curPR=wantPR;R.setPixelRatio(wantPR);R.setSize(innerWidth,innerHeight);center()}if(shake>.01){const o=C.position.clone();C.position.x+=(Math.random()-.5)*shake*1.4;C.position.y+=(Math.random()-.5)*shake*1.4;post();C.position.copy(o);shake*=Math.exp(-7*dt)}else post();
+if(hq&&run&&!paused&&!window.noauto){frames++;if(dt>.045)slow++;if(frames>180){if(slow>120){qLv=1;hq=false;gqText()}frames=slow=0}}}
 let mapT=0;
 function mapTap(cx,cy){const r=$('map').getBoundingClientRect(),a=(cx-r.left)/mmS,b=(cy-r.top)/mmS,wide=mmW;if(followUnit)followUnit.g.visible=true;followUnit=null;camFP=false;follow=false;$('cm').innerHTML='視点<br>自由';look.set(wide?(BX+1)-b:a-(BX+1),0,wide?(BZ+1)-a:b-(BZ+1));dist=Math.min(dist,32);cam();hudT=0}
 $('map').addEventListener('pointerdown',e=>{const now=performance.now();if(now-mapT<600)return;mapT=now;mapTap(e.clientX,e.clientY)});
