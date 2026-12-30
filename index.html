@@ -116,8 +116,25 @@ button{border-radius:0;border:1px solid #6fbf7388}
 button.on{border:2px solid var(--sel);color:var(--sel)}
 canvas:not(#map){filter:sepia(.18) saturate(.95) contrast(1.12) brightness(1.05)}
 #crt{position:fixed;inset:0;z-index:9;pointer-events:none;background:repeating-linear-gradient(to bottom,transparent 0 2px,#0002 2px 3px),repeating-linear-gradient(to right,#ff000004 0 1px,#00ff0004 1px 2px,#0000ff04 2px 3px);box-shadow:inset 0 0 50px 8px #0009}
-body.fp #crt{background:repeating-linear-gradient(to bottom,transparent 0 2px,#0002 2px 3px),repeating-linear-gradient(to right,#ff000004 0 1px,#00ff0004 1px 2px,#0000ff04 2px 3px);box-shadow:inset 0 0 90px 22px #000d}
-body.fp canvas:not(#map){filter:sepia(.22) saturate(.78) contrast(1.2) brightness(.97)}
+#fphud{display:none;position:fixed;inset:0;z-index:1;pointer-events:none}
+body.fp #fphud{display:block}
+.fc{position:absolute;width:24px;height:24px;border:0 solid #7fe08a59}
+.fc.tl{left:10px;top:calc(10px + env(safe-area-inset-top,0px));border-top-width:2px;border-left-width:2px}
+.fc.tr{right:10px;top:calc(10px + env(safe-area-inset-top,0px));border-top-width:2px;border-right-width:2px}
+.fc.bl{left:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));border-bottom-width:2px;border-left-width:2px}
+.fc.br{right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));border-bottom-width:2px;border-right-width:2px}
+#fpDmg{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 52%,rgba(255,32,16,.55) 100%);opacity:0}
+#fpDot{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;opacity:0;background:linear-gradient(#b6f2a880,#b6f2a880) center top/2px 9px,linear-gradient(#b6f2a880,#b6f2a880) center bottom/2px 9px,linear-gradient(#b6f2a880,#b6f2a880) left center/9px 2px,linear-gradient(#b6f2a880,#b6f2a880) right center/9px 2px;background-repeat:no-repeat}
+#fpRet{position:absolute;left:0;top:0;width:96px;height:96px;margin:-48px 0 0 -48px;opacity:0;will-change:transform}
+#fpRet svg{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 0 3px rgba(0,0,0,.65))}
+#fpRet.mel{width:190px;height:190px;margin:-95px 0 0 -95px}
+#fpRet.mel svg{animation:fpPulse .28s ease-in-out infinite alternate}
+@keyframes fpPulse{from{transform:scale(.96)}to{transform:scale(1.04)}}
+@media (prefers-reduced-motion:reduce){#fpRet.mel svg{animation:none}}
+#fpDist{position:absolute;left:50%;top:calc(100% + 3px);transform:translateX(-50%);font:700 12px/1.3 ui-monospace,Menlo,monospace;letter-spacing:1px;white-space:nowrap;text-shadow:0 1px 3px #000}
+#fpRet.lock #fpDist{color:#ff5040}
+#fpRet.rep #fpDist{color:#5dff8a}
+#fpRet.mel #fpDist{display:none}
 #crt::after{content:'';position:absolute;left:0;right:0;top:0;height:18%;background:linear-gradient(transparent,#b6f2a814,transparent);animation:sweep 6s linear infinite}
 @keyframes sweep{from{transform:translateY(-100%)}to{transform:translateY(600%)}}
 @media (prefers-reduced-motion:reduce){#crt::after{display:none}}
@@ -151,7 +168,7 @@ button{position:relative}
 </style>
 </head>
 <body>
-<div id="top"></div><div id="bar"></div><div id="radio"></div><div id="plan"><button id="pl"></button><small id="ph"></small><button id="go">戦闘開始</button></div><div id="msg"></div><div id="hud"></div><canvas id="map"></canvas><div id="cmd"><button onclick="cmd('focus')">集中攻撃</button><button onclick="cmd('back')">撤退</button></div><div id="fade"></div><div id="cut0"></div><div id="crt"></div>
+<div id="fphud"><i class="fc tl"></i><i class="fc tr"></i><i class="fc bl"></i><i class="fc br"></i><div id="fpDmg"></div><div id="fpDot"></div><div id="fpRet"><div id="fpSvg"></div><div id="fpDist"></div></div></div><div id="top"></div><div id="bar"></div><div id="radio"></div><div id="plan"><button id="pl"></button><small id="ph"></small><button id="go">戦闘開始</button></div><div id="msg"></div><div id="hud"></div><canvas id="map"></canvas><div id="cmd"><button onclick="cmd('focus')">集中攻撃</button><button onclick="cmd('back')">撤退</button></div><div id="fade"></div><div id="cut0"></div><div id="crt"></div>
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@900&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
@@ -196,10 +213,21 @@ const C=new THREE.PerspectiveCamera(50,1,1,500),look=new THREE.Vector3();
 let yaw,pitch,dist,note='',noteT=0,follow=false;
 function cam(){C.position.set(look.x+dist*Math.cos(pitch)*Math.sin(yaw),dist*Math.sin(pitch),look.z+dist*Math.cos(pitch)*Math.cos(yaw));C.lookAt(look)}
 let followUnit=null,camFP=false;
+// 頭部カメラ専用の振動インパルス(歩行の着地=fpStep / 被ダメージ=fpHit / 回避行動=fpDodge)。通常・追従カメラでは一切使わない
+let fpStep=0,fpHit=0,fpDodge=0,fpHitAt=0,fpWasAct=false,fpRetMode='';const fpRM=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+const pins=[];
 function home(){follow=false;if(followUnit)followUnit.g.visible=true;followUnit=null;camFP=false;if($('cm'))$('cm').innerHTML='視点<br>自由';const t=Math.tan(25*Math.PI/180);const wide=C.aspect>1;yaw=wide?Math.PI/2:0;pitch=1.05;dist=wide?Math.max(48/(t*C.aspect),30/t):Math.max(32/(t*C.aspect),50/t);look.set(0,0,0);cam()}
 function center(){const y=document.body.classList.contains('battle')?innerHeight*.11:0;C.setViewOffset(innerWidth,innerHeight,0,-y,innerWidth,innerHeight)}
-function size(){R.setSize(innerWidth,innerHeight);center();home()}
-addEventListener('resize',size);size();
+let appliedW=0,appliedH=0;
+function size(){appliedW=innerWidth;appliedH=innerHeight;R.setSize(appliedW,appliedH);center();pinsFix();home()}
+// 回転/リサイズ対応: 端末によっては回転直後のresizeイベントで古い寸法(回転前のinnerWidth/innerHeight)が届くことがあり、
+// そのまま適用するとキャンバス実寸とカメラのビューオフセットが横向きのまま残る一方、CSSレイアウトだけ縦向きへ切り替わり、
+// ボタンの見た目の位置とタップ判定がずれる。orientationchangeも拾い、寸法が安定してから最新の値でまとめて再計算する
+let sizeTimer=0;
+function sizeSettle(){if(sizeTimer)clearInterval(sizeTimer);let last=innerWidth+'x'+innerHeight,stable=0,tries=0;
+sizeTimer=setInterval(()=>{tries++;const now=innerWidth+'x'+innerHeight;if(now===last)stable++;else{last=now;stable=0}
+if(stable>=2||tries>30){clearInterval(sizeTimer);sizeTimer=0;if(innerWidth!==appliedW||innerHeight!==appliedH)size();window.scrollTo(0,0);void document.body.offsetHeight}},50)}
+addEventListener('resize',sizeSettle);addEventListener('orientationchange',sizeSettle);if(window.visualViewport)visualViewport.addEventListener('resize',sizeSettle);size();
 S.add(new THREE.HemisphereLight(0xc8d8ff,0x3a3428,.32));const sun=new THREE.DirectionalLight(0xfff0d0,.6);sun.position.set(8,10,4);S.add(sun,sun.target);sun.intensity=.95;sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.0015;Object.assign(sun.shadow.camera,{left:-28,right:28,top:28,bottom:-28,near:1,far:90});
 const rim=new THREE.DirectionalLight(0x7fa8ff,.3);rim.position.set(-9,7,-10);S.add(rim);
 function sunStep(){sun.target.position.set(look.x,0,look.z);sun.position.set(look.x+16,24,look.z+10)}
@@ -483,7 +511,7 @@ const g=el('div','','pick2');for(const c of CAT)btn(g,c[1]+'：'+c[2]()[u[c[0]]|
 el('div','学習Lv　射撃'+lv(u.a)+'　回避'+lv(u.e)+'　防御'+lv(u.g)+'　格闘'+lv(u.m)).className='sub';
 for(const k in AB){const got=AB[k][1].filter((n,x)=>lv(u[k])>=AT[x]);if(got.length)el('div',AB[k][0]+'：'+got.map(n=>'★'+n).join('　')).className='sub'}
 if(meets(u,name)){const q=UQ[name];el('div','固有スキル【'+q[0]+'】'+q[2]).style.color='var(--sel)'}
-btn(m,'戻る',()=>menu(result),'big').style.flex='none';fit()}
+btn(m,'戻る',()=>menu(result),'big').style.flex='none';const nav=el('div','','row'),ORD=[0,1,2,4,3,5,6,7,8],pos=ORD.indexOf(i*3+j),pv=ORD[(pos+8)%9],nx=ORD[(pos+1)%9];btn(nav,'←',()=>detail(pv/3|0,pv%3,result),'big');btn(nav,'→',()=>detail(nx/3|0,nx%3,result),'big');fit()}
 // 装備一覧: 1回目のタップで性能表示、もう一度で装備
 function armory(i,j,c,result,sel,scroll){const u=data.squads[i][j],name=NAMES[i*3+j],m=$('msg'),list=c[2](),all=data.squads.flat();m.innerHTML='';fitEl=null;if(sel==null)sel=u[c[0]]||0;
 const who=el('div','','who');data.squads.flat().forEach((d,n)=>{const b=btn(who,pic(n,30,COL[n/3|0])+(catFresh(n,c)?DOT:''),()=>armory(n/3|0,n%3,c,result));if(n===i*3+j)b.className='on'});
@@ -595,7 +623,7 @@ const gun=new THREE.Group();gun.position.set(R2,.4,0);armR.push(...body.children
 const mw=MW[u.w2||0];let stake;
 if(mw.shape==='パイルバンカー'){box(.22,.28,.85,frame,-R2-.22,.12,.3,body);box(.24,.12,.3,L(0xc9a227),-R2-.22,.3,.1,body);stake=cyl(.07,1,steel,-R2-.22,.12,.55,body,'x');const tip=new THREE.Mesh(new THREE.ConeGeometry(.07,.25,8),steel);tip.position.y=.62;stake.add(tip)}
 else{stake=new THREE.Group();stake.position.set(-R2,.08,.55);body.add(stake);const sh=mw.shape,H=(w,h,d,mt,x,y,z)=>box(w,h,d,mt,x,y,z,stake),rod=(r,l,mt,z)=>cyl(r,l,mt,0,0,z,stake,'x'),gl=mw.c?new THREE.MeshBasicMaterial({color:mw.c}):steel,cone=(r,l,mt,x,z)=>{const o=new THREE.Mesh(new THREE.ConeGeometry(r,l,8),mt);o.rotation.x=Math.PI/2;o.position.set(x,0,z);stake.add(o);return o};
-if(sh==='戦鎚'){rod(.07,1.6,frame,.6);H(.5,.75,.5,steel,0,0,1.45)}else if(sh==='大戦斧'||sh==='赤熱斧'){rod(.07,1.6,frame,.6);H(.1,.9,.55,gl,0,.25,1.3);H(.16,.3,.3,frame,0,-.15,1.3)}
+if(sh==='戦鎚'){rod(.07,1.6,frame,.6);H(.5,.75,.5,steel,0,0,1.45)}else if(sh==='大戦斧'||sh==='赤熱斧'){rod(.07,1.6,frame,.6);H(.1,.9,.55,gl,0,-.25,1.3);H(.16,.3,.3,frame,0,.15,1.3)}
 else if(sh==='鎖鉄球'){rod(.07,.6,frame,.2);for(let k=0;k<4;k++)H(.09,.09,.14,steel,0,0,.65+k*.22);const b=new THREE.Mesh(new THREE.IcosahedronGeometry(.38,0),frame);b.position.z=1.75;stake.add(b)}
 else if(sh==='チェーンソー'){H(.28,.36,.4,L(0xc9a227),0,0,.25);H(.08,.3,1.4,steel,0,0,1.1);for(let k=0;k<9;k++){H(.1,.08,.07,frame,0,.19,.5+k*.15);H(.1,.08,.07,frame,0,-.19,.5+k*.15)}}
 else if(sh==='鉄甲拳'){H(.42,.42,.4,steel,0,0,.15);for(let k=-1;k<2;k++)H(.11,.12,.14,frame,k*.13,.05,.4)}else if(sh==='破砕爪'){H(.4,.35,.3,frame,0,0,.1);for(let k=-1;k<2;k++)cone(.07,.8,steel,k*.16,.6)}
@@ -669,7 +697,10 @@ function draw(q){q.marks.forEach(m=>S.remove(m));q.marks=[];
 q.path.forEach((p,i)=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');x.fillStyle=COL[q.n];x.beginPath();x.arc(32,32,30,0,7);x.fill();x.fillStyle='#000';x.font='bold 40px sans-serif';x.textAlign='center';x.fillText(i+1,32,46);
 {const m=pin(sprite(c,p.x,hgt(p.x,p.z)+1,p.z,1,1),26);m.layers.set(1);q.marks.push(m)}});
 if(q.path.length>1){const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(q.path.map(p=>p.clone().setY(hgt(p.x,p.z)+.5))),new THREE.LineBasicMaterial({color:COL[q.n]}));S.add(l);q.marks.push(l)}}
-function pin(s,px){s.material.sizeAttenuation=false;const k=px/innerHeight*.933;s.scale.set(k,k,1);return s}
+function pin(s,px){s.material.sizeAttenuation=false;const k=px/innerHeight*.933;s.scale.set(k,k,1);pins.push({s,px});return s}
+// 画面固定サイズのスプライト(ウェイポイント数字・発話アイコン・ダメージ数字)は生成時のinnerHeightでスケールを焼き込むため、
+// 回転で画面の高さが変わっても旧スケールのままになり、大きな数字のままカメラ距離にも反応しなくなる。リサイズ時に現行の高さで計算し直す
+function pinsFix(){for(let i=pins.length-1;i>=0;i--){const P=pins[i];if(!P.s.parent){pins.splice(i,1);continue}const k=P.px/innerHeight*.933;P.s.scale.set(k,k,1)}}
 function sprite(c,x,y,z,w,h){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false}));s.position.set(x,y,z);s.scale.set(w,h,1);S.add(s);return s}
 function pop(text,p){const c=document.createElement('canvas');c.width=128;c.height=64;const x=c.getContext('2d');x.font='bold 26px sans-serif';x.textAlign='center';x.lineWidth=4;x.strokeText(text,64,46);x.fillStyle='#fff';x.fillText(text,64,46);pops.push({m:sprite(c,p.x,p.y+3.5,p.z,2.2,1.1),t:.6})}
 function hud(){const bar=$('bar');bar.innerHTML='';
@@ -687,6 +718,7 @@ const LO=layoutOf(data.stage),SXF=(BX+1)/30,SZF=(BZ+1)/45;data.squads.forEach((q
 const mem=[0,1,2].map(()=>Math.random()<.4?(Math.random()<.5?{t:1,veh:'tank'}:{t:2,veh:'apc'}):{t:R1([0,1,2,4])});mem[0]={t:R1([0,4])};let M=mem;const big=huge()?1:data.stage>20?Math.min(3,(data.stage-20)>>2):0;if(k<big)M=[{t:1,giant:huge()?(data.stage===20?'titan':'behemoth'):k%2?'behemoth':'titan'}];else if(k===1&&data.stage>1&&!huge())M=[{t:1,giant:R1(['scorp','hound'])},mem[0]];squad(M,1,v.x,v.z,0)}}
 if(!data.pol)data.pol=[0,0,0];squads.filter(q=>!q.team).forEach((q,i)=>q.pol=data.pol[i]);
 setupMission();units.forEach(u=>{const p=u.g.position;fix(p);fix(p);p.y=hgt(p.x,p.z)});
+{const q1=squads.find(q=>!q.team);if(q1&&q1.units.length){let cx=0,cz=0;q1.units.forEach(u=>{cx+=u.g.position.x;cz+=u.g.position.z});look.set(Math.max(-BX-1,Math.min(BX+1,cx/q1.units.length)),0,Math.max(-BZ-1,Math.min(BZ+1,cz/q1.units.length)));cam()}}
 before=units.filter(u=>!u.q.team).map(u=>({...u.d}));hud();$('msg').style.display='none';run=true;paused=true;$('pz').style.display='none';$('plan').style.display='block';$('top').textContent='作戦指示：小隊を選び、地図をタップして経路を指定'+(gim?'｜黄色の制御盤に部隊を近づけると'+(gim.type==='bridge'?'橋が下りる':'扉が開く'):'');plan()}
 const ray=new THREE.Raycaster(),pts=new Map(),cv=R.domElement,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 let moved=0,multi=false;
@@ -757,7 +789,7 @@ const footWorld=i=>{const L=u.legs[i],TG=u._tg&&u._tg[i],aa=TG?TG[0]:L.hip.rotat
 const desired=i=>{const sx=u.fx0[i],ld=.105+.06*(u.wF||1.36);return{x:p.x+sx*csH+u.v.x*ld,z:p.z-sx*snH+u.v.z*ld}};
 if(gait){let settled=true;
 for(let i=0;i<2;i++){const sw=u.fsw[i];
-if(sw){sw.t+=dt;if(sw.t>=sw.dur){const w=footWorld(i);u.fsw[i]=null;u.fp[i]={x:w.x,z:w.z,y:hgt(w.x,w.z)};u.fyaw[i]=Hu;u.land[i]=0;(u._lz0=u._lz0||[null,null])[i]=(()=>{const DL=u.legs[i],daa=DL.hip.rotation.x,dkk=DL.knee.rotation.x,dlz=-.55*Math.sin(daa)-.47*Math.sin(daa+dkk),dsx=DL.hip.position.x;return{x:p.x+dsx*csH+dlz*snH,z:p.z-dsx*snH+dlz*csH,b:1}})();u.sv-=.16*m;play('step'+(Math.random()*3|0),p,.55*m,1.25-m*.2);puff({x:w.x,z:w.z},Hu)}}
+if(sw){sw.t+=dt;if(sw.t>=sw.dur){const w=footWorld(i);u.fsw[i]=null;u.fp[i]={x:w.x,z:w.z,y:hgt(w.x,w.z)};u.fyaw[i]=Hu;u.land[i]=0;(u._lz0=u._lz0||[null,null])[i]=(()=>{const DL=u.legs[i],daa=DL.hip.rotation.x,dkk=DL.knee.rotation.x,dlz=-.55*Math.sin(daa)-.47*Math.sin(daa+dkk),dsx=DL.hip.position.x;return{x:p.x+dsx*csH+dlz*snH,z:p.z-dsx*snH+dlz*csH,b:1}})();u.sv-=.16*m;play('step'+(Math.random()*3|0),p,.55*m,1.25-m*.2);puff({x:w.x,z:w.z},Hu);if(u===followUnit&&camFP)fpStep=1}}
 else{if(!u.fp[i]){const w=footWorld(i);u.fp[i]={x:w.x,z:w.z,y:hgt(w.x,w.z)};u.fyaw[i]=Hu}
 const d0=desired(i),err=Math.hypot(d0.x-u.fp[i].x,d0.z-u.fp[i].z),yawErr=Math.abs(turnTo(0,Hu-u.fyaw[i],9)),Fp=(u.fp[i].x-p.x)*snH+(u.fp[i].z-p.z)*csH;
 if(err>.12||yawErr>.25)settled=false;
@@ -1380,20 +1412,50 @@ R.setRenderTarget(rt);R.render(S,C);
 bright.uniforms.t.value=rt.texture;pass(bright,brt);for(const k of [1,2.2]){blur.uniforms.t.value=brt.texture;blur.uniforms.d.value.set(k/brt.width,0);pass(blur,blurB);blur.uniforms.t.value=blurB.texture;blur.uniforms.d.value.set(0,k/brt.height);pass(blur,brt)}
 const u=comp.uniforms;u.t.value=rt.texture;u.b.value=brt.texture;u.z.value=rt.depthTexture;u.ip.value.copy(C.projectionMatrixInverse);u.cw.value.copy(C.matrixWorld);u.cp.value.copy(C.position);u.time.value=(performance.now()/1000)%100;
 {const tg=cine?(cine.boom?cine.v:cine.k).g.position:look,d=C.position.distanceTo(tg),H=rt.height;u.fd.value=d;u.dof.value=Math.max(0,Math.min(1,(46-d)/24));u.px.value.set(H*.006/rt.width,.006)}if(S.fog)u.fc.value.copy(S.fog.color);pass(comp,null);const bg=S.background;S.background=null;R.autoClear=false;C.layers.set(1);R.render(S,C);C.layers.set(0);R.autoClear=true;S.background=bg}
+// 頭部カメラ専用デジタルHUD: 標的の敵=赤いロックサイト+距離 / 修理中の味方=緑のロックサイト / 格闘中=大きな四角サイト。
+// #fphudはpointer-events:noneでボタン類より背面なので、表示中もボタンは隠れずタップも妨げない
+const FP_SVG={
+lock:'<svg viewBox="0 0 100 100" fill="none" stroke="#ff4030" stroke-width="3"><path d="M6 30 V12 Q6 6 12 6 H30"/><path d="M70 6 H88 Q94 6 94 12 V30"/><path d="M94 70 V88 Q94 94 88 94 H70"/><path d="M30 94 H12 Q6 94 6 88 V70"/><path d="M50 16 V29 M50 71 V84 M16 50 H29 M71 50 H84" stroke-width="2"/><circle cx="50" cy="50" r="3.5" fill="#ff4030" stroke="none"/></svg>',
+rep:'<svg viewBox="0 0 100 100" fill="none" stroke="#3dff7a" stroke-width="3"><circle cx="50" cy="50" r="36" stroke-dasharray="10 7"/><path d="M50 37 V63 M37 50 H63" stroke-width="5"/></svg>',
+mel:'<svg viewBox="0 0 100 100" fill="none" stroke="#ffb347" stroke-width="3"><rect x="9" y="9" width="82" height="82"/><path d="M9 27 V9 H27 M73 9 H91 V27 M91 73 V91 H73 M27 91 H9 V73" stroke-width="6"/><circle cx="50" cy="50" r="3" fill="#ffb347" stroke="none"/></svg>'};
+function fpHudStep(){
+const ret=$('fpRet'),dot=$('fpDot'),dmg=$('fpDmg');if(!ret)return;
+const on=!!(run&&follow&&camFP&&followUnit&&followUnit.hp>0);
+if(!on){if(fpRetMode){fpRetMode='';ret.style.opacity=0;dot.style.opacity=0;dmg.style.opacity=0}return}
+const u=followUnit;let mode='',tg=null;
+if(u.repTg&&u.repTg.hp>0){mode='rep';tg=u.repTg}else if(u.mel&&u.mel.tg&&u.mel.tg.hp>0){mode='mel';tg=u.mel.tg}else if(u.tgt&&u.tgt.hp>0){mode='lock';tg=u.tgt}
+if(mode!==fpRetMode){fpRetMode=mode;ret.className=mode;$('fpSvg').innerHTML=mode?FP_SVG[mode]:''}
+dmg.style.opacity=fpHit>.02?String(Math.min(.85,fpHit*.85)):'0';
+if(!tg){ret.style.opacity=0;dot.style.opacity=.55;return}
+C.updateMatrixWorld();const v=new THREE.Vector3(tg.g.position.x,tg.g.position.y+1.6,tg.g.position.z),d=v.distanceTo(C.position);v.project(C);
+if(v.z>1||v.z<-1||Math.abs(v.x)>1.05||Math.abs(v.y)>1.05){ret.style.opacity=0;dot.style.opacity=.55;return}
+dot.style.opacity=0;ret.style.opacity=1;ret.style.transform='translate('+((v.x*.5+.5)*innerWidth).toFixed(1)+'px,'+((-v.y*.5+.5)*innerHeight).toFixed(1)+'px)';
+const dEl=$('fpDist'),txt=mode==='lock'?'DST '+(Math.round(d*10)/10)+'m':mode==='rep'?'修理中 '+tg.name:'';
+if(dEl.textContent!==txt)dEl.textContent=txt}
 const gq=document.createElement('button');gq.id='gq';const gqText=()=>gq.textContent='画質 '+['低','中','高'][qLv];gq.onclick=()=>{qLv=qLv===0?2:qLv-1;hq=qLv===2;window.noauto=true;try{localStorage.setItem('f9-q',''+qLv)}catch(e){}gqText()};gqText();document.body.appendChild(gq);
 function loop(t){requestAnimationFrame(loop);if(qLv===0&&t-lastRun<31)return;lastRun=t;const dt=Math.min((t-last)/1000,.05);last=t;if(run&&!paused){update(dt*.4*gameSpd);if(run||lastKill){hist.push(pose());if(hist.length>110)hist.shift()}}
 if(cine)cineStep(dt);fxStep(paused?0:cine?dt*.4:dt*.7*gameSpd);repairFxStep(paused?0:dt);spFxStep(paused?0:dt);if(!cine&&!paused&&(run||document.body.classList.contains('cine')))downStep(run?dt*.4*gameSpd:dt);
-if(run&&follow&&camFP&&followUnit&&followUnit.hp>0){followUnit.body.updateWorldMatrix(true,false);const hp2=followUnit.body.localToWorld(new THREE.Vector3(.06,.98,.12)),fy2=followUnit.g.rotation.y+followUnit.body.rotation.y+(followUnit.hYaw||0);C.position.copy(hp2);C.lookAt(hp2.x+Math.sin(fy2)*10,hp2.y-(followUnit.hPit!==undefined?Math.tan(followUnit.hPit)*10:.4),hp2.z+Math.cos(fy2)*10)}else if(run&&follow){if(camFP){camFP=false;if(followUnit)followUnit.g.visible=true;if($('cm'))$('cm').innerHTML='視点<br>追従'}let q=squads[sel];if(!q.units.some(u=>u.hp>0)){const i=squads.findIndex(q=>!q.team&&q.units.some(u=>u.hp>0));if(i>=0){sel=i;q=squads[i];refresh()}}
+if(run&&follow&&camFP&&followUnit&&followUnit.hp>0){
+// 頭部カメラ専用の振動: 被弾(hitAtの変化)と回避行動(actの開始)を検出してインパルスを立てる。歩行の着地インパルス(fpStep)は接地処理側で立つ
+if(followUnit.hitAt!==fpHitAt){fpHitAt=followUnit.hitAt;if(fpHitAt)fpHit=1}
+const actNow=!!followUnit.act;if(actNow&&!fpWasAct)fpDodge=1;fpWasAct=actNow;
+fpStep*=Math.exp(-9*dt);fpHit*=Math.exp(-5.5*dt);fpDodge*=Math.exp(-4.5*dt);
+const amp=fpRM?.35:1,dip=fpStep*.15*amp,jA=(fpHit*.2+fpDodge*.13)*amp;
+followUnit.body.updateWorldMatrix(true,false);const hp2=followUnit.body.localToWorld(new THREE.Vector3(.06,.98,.12)),fy2=followUnit.g.rotation.y+followUnit.body.rotation.y+(followUnit.hYaw||0);
+C.position.copy(hp2);C.position.y-=dip;
+if(jA>.003){C.position.x+=(Math.random()-.5)*jA;C.position.y+=(Math.random()-.5)*jA*.8;C.position.z+=(Math.random()-.5)*jA}
+C.lookAt(hp2.x+Math.sin(fy2)*10,hp2.y-(followUnit.hPit!==undefined?Math.tan(followUnit.hPit)*10:.4)-dip*4,hp2.z+Math.cos(fy2)*10);
+const roll=(fpHit*(Math.random()-.5)*.13+fpDodge*(Math.random()-.5)*.09)*amp;if(roll)C.rotateZ(roll)}else if(run&&follow){if(camFP){camFP=false;if(followUnit)followUnit.g.visible=true;if($('cm'))$('cm').innerHTML='視点<br>追従'}let q=squads[sel];if(!q.units.some(u=>u.hp>0)){const i=squads.findIndex(q=>!q.team&&q.units.some(u=>u.hp>0));if(i>=0){sel=i;q=squads[i];refresh()}}
 const a=followUnit&&followUnit.hp>0?[followUnit]:q.units.filter(u=>u.hp>0);if(a.length){const c=new THREE.Vector3();a.forEach(u=>c.add(u.g.position));c.divideScalar(a.length).setY(1);look.lerp(c,Math.min(1,dt*3));if(!paused&&!cine&&performance.now()-lastOp>3000){let vx=0,vz=0;a.forEach(u=>{vx+=u.v.x;vz+=u.v.z});vx/=a.length;vz/=a.length;if(vx*vx+vz*vz>.36)yaw=turnTo(yaw,Math.atan2(-vx,-vz),dt*.45)}cam()}}loopSound();if(run)drawHud(dt);sunStep();smokeStep(paused?0:dt);lockStep();rings();
 const wf=(run&&follow&&camFP&&hq)?75:50;if(C.fov!==wf){C.fov=wf;C.updateProjectionMatrix()}
-const fpOn=!!(run&&follow&&camFP&&followUnit&&followUnit.hp>0);document.body.classList.toggle('fp',fpOn);const wantPR=(qLv===0?.6:Math.min(devicePixelRatio||1,1.5))*(fpOn?.72:1);if(Math.abs(wantPR-curPR)>.01){curPR=wantPR;R.setPixelRatio(wantPR);R.setSize(innerWidth,innerHeight);center()}if(shake>.01){const o=C.position.clone();C.position.x+=(Math.random()-.5)*shake*1.4;C.position.y+=(Math.random()-.5)*shake*1.4;post();C.position.copy(o);shake*=Math.exp(-7*dt)}else post();
+const fpOn=!!(run&&follow&&camFP&&followUnit&&followUnit.hp>0);document.body.classList.toggle('fp',fpOn);const wantPR=(qLv===0?.6:Math.min(devicePixelRatio||1,1.5))*(fpOn?.72:1);if(Math.abs(wantPR-curPR)>.01){curPR=wantPR;R.setPixelRatio(wantPR);R.setSize(innerWidth,innerHeight);center()}if(shake>.01){const o=C.position.clone();C.position.x+=(Math.random()-.5)*shake*1.4;C.position.y+=(Math.random()-.5)*shake*1.4;post();C.position.copy(o);shake*=Math.exp(-7*dt)}else post();fpHudStep();
 if(hq&&run&&!paused&&!window.noauto){frames++;if(dt>.045)slow++;if(frames>180){if(slow>120){qLv=1;hq=false;gqText()}frames=slow=0}}}
 let mapT=0;
 function mapTap(cx,cy){const r=$('map').getBoundingClientRect(),a=(cx-r.left)/mmS,b=(cy-r.top)/mmS,wide=mmW;if(followUnit)followUnit.g.visible=true;followUnit=null;camFP=false;follow=false;$('cm').innerHTML='視点<br>自由';look.set(wide?(BX+1)-b:a-(BX+1),0,wide?(BZ+1)-a:b-(BZ+1));dist=Math.min(dist,32);cam();hudT=0}
 $('map').addEventListener('pointerdown',e=>{const now=performance.now();if(now-mapT<600)return;mapT=now;mapTap(e.clientX,e.clientY)});
 $('map').addEventListener('touchstart',e=>{e.preventDefault();const now=performance.now();if(now-mapT<600)return;mapT=now;const t=e.changedTouches[0];if(t)mapTap(t.clientX,t.clientY)},{passive:false});
 $('pl').onclick=()=>{const q=squads[sel];q.pol=(q.pol+1)%3;if(!btbFight){data.pol[sel]=q.pol;save()}plan()};
-$('go').onclick=()=>{if(data.fresh&&data.fresh.length){data.fresh=[];save()}onMenu=false;onBattle=true;bgmSync();$('plan').style.display='none';paused=false;$('pz').style.display='';document.body.classList.add('battle');center();buildHud();hudT=0;refresh();const pu0=units.filter(u=>!u.q.team);say(pu0[Math.random()*pu0.length|0],'start',true);
+$('go').onclick=()=>{if(data.fresh&&data.fresh.length){data.fresh=[];save()}onMenu=false;onBattle=true;bgmSync();$('plan').style.display='none';paused=false;$('pz').style.display='';document.body.classList.add('battle');center();buildHud();hudT=0;refresh();if(!btbFight){const q1=squads.find(q=>!q.team);if(q1&&q1.units.length){let cx=0,cz=0;q1.units.forEach(u=>{cx+=u.g.position.x;cz+=u.g.position.z});look.set(Math.max(-BX-1,Math.min(BX+1,cx/q1.units.length)),0,Math.max(-BZ-1,Math.min(BZ+1,cz/q1.units.length)));cam()}}const pu0=units.filter(u=>!u.q.team);say(pu0[Math.random()*pu0.length|0],'start',true);
 const b=document.createElement('div');b.id='ban';b.textContent=btbFight?'BTB 試合開始':'作戦開始';document.body.appendChild(b);setTimeout(()=>b.remove(),1500)};
 
 // ===== BTB（Bipedal Tank Battle）: 1vs1の寄り道モード =====
