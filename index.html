@@ -1227,10 +1227,26 @@ if(u.side&&(!near||flat(p,u.side)<.5))u.side=null;
 if(q.team&&!u.mel&&!u.act){const foeN=fight[0]||units.filter(e=>e.hp>0&&!e.q.team&&d(e)<30).sort((a,b)=>d(a)-d(b))[0];
 if(foeN&&!near){u.losT=(u.losT||0)+dt;if(u.losT>3){u.losT=0;const a=Math.atan2(foeN.g.position.x-p.x,foeN.g.position.z-p.z)+(Math.random()<.5?1:-1)*(.7+Math.random()*.6);u.rep=new THREE.Vector3(p.x+Math.sin(a)*5,0,p.z+Math.cos(a)*5);fix(u.rep)}}else u.losT=0;
 if(u.rep&&(near||flat(p,u.rep)<.7))u.rep=null}else u.rep=null;
+// 味方AI(控えめな自律行動): (1)射線回復の追撃 (2)孤立時の帰還 (3)範囲攻撃の回避。(4)修理中の後退は後段の退避処理の直後で扱う
+if(!q.team&&!u.mel&&!u.act){
+if(q.pol!==1&&!q.path.length&&!q.focus&&u.chgT<=0){const foeA=fight[0]||units.filter(e=>e.hp>0&&e.q.team&&d(e)<30).sort((a,b)=>d(a)-d(b))[0];
+if(foeA&&!near){u.aLosT=(u.aLosT||0)+dt;if(u.aLosT>3){u.aLosT=0;const a=Math.atan2(foeA.g.position.x-p.x,foeA.g.position.z-p.z)+(Math.random()<.5?1:-1)*(.7+Math.random()*.6);u.aRep=new THREE.Vector3(p.x+Math.sin(a)*5,0,p.z+Math.cos(a)*5);fix(u.aRep)}}else u.aLosT=0;
+if(u.aRep&&(near||flat(p,u.aRep)<.7))u.aRep=null}else{u.aLosT=0;u.aRep=null}
+const matesA=q.units.filter(e=>e!==u&&e.hp>0);
+if(matesA.length&&u.chgT<=0){const c=new THREE.Vector3();matesA.forEach(e=>c.add(e.g.position));c.divideScalar(matesA.length).setY(0);u.aHomeC=c;const isoD=flat(p,c);
+if(isoD>(u.T.b===0?36:28)){u.aIsoT=(u.aIsoT||0)+dt;if(u.aIsoT>3&&!u.aHome){u.aHome=1;play('jet',p,.55,1.1);puff(p,u.g.rotation.y)}}else{u.aIsoT=0;if(isoD<14)u.aHome=0}}else u.aIsoT=0;
+if(!u.giant&&!u.veh)for(const z of zones){if(!z||!z.p)continue;const dAng=Math.atan2(p.x-z.p.x,p.z-z.p.z)-(z.a||0);
+if(flat(p,z.p)>=z.r||(z.a!=null&&Math.abs(Math.atan2(Math.sin(dAng),Math.cos(dAng)))>=1))continue;
+u.zJ=u.zJ||new Set();if(u.zJ.has(z))continue;u.zJ.add(z);
+const effE=Math.min(.6,u.eva+(u.burst>0?.15:0)+(has(u,'ハヤセ')?.12:0)+(sk(u,'e')>=15?.08:0)+(sk(u,'e')>=30?.08:0));
+if(Math.random()<Math.min(.38,effE*.63)){let dir=p.clone().sub(z.p).setY(0);if(dir.lengthSq()<.01)dir.set(Math.random()-.5,0,Math.random()-.5);dir.normalize().multiplyScalar(1.3);u.act={t:0,dir,land:false};pop('evade',p);play('jet',p,.5);break}}}
 let dest=u.rep&&!near?u.rep.clone():!fight.length?q.goal.clone().add(u.off):u.side?u.side.clone():near&&d(near)<=T.range*P.keep?p.clone():(near||fight[0]).g.position.clone();
 if(fight.length&&!u.side&&((q.pol===1&&!near)||(q.pol===2&&q.path.length)))dest=q.goal.clone().add(u.off);
+if(!q.team&&u.aRep&&!near)dest=u.aRep.clone();
 if(!u.giant&&fight.length&&(near||u.cv)&&q.pol!==2&&!(u.T.b===0&&near&&d(near)<8)){const c=coverSpot(u,near||fight[0],dt);if(c&&(q.pol!==1||flat(c,q.goal)<9))dest=c}
 if(q.focus&&q.focus.hp>0&&!cands.includes(q.focus))dest=q.focus.g.position.clone();
+// 味方AI(2): 孤立帰還の目的地は小隊中心。帰還中は後段のmotion呼び出しで速度1.7倍が掛かり、目的地までの距離(28以上)でもmotion側のローラー移動(距離9超で発動)になるため、ローラーダッシュで戻る
+if(!q.team&&u.aHome&&!q.path.length&&u.aHomeC&&!u.mel)dest=u.aHomeC.clone().add(u.off);
 if(u.wait>0)dest=p.clone();
 const close=fight[0];u.mcd-=dt;
 if(close&&!u.veh&&!u.mel&&!u.act&&u.mcd<0&&d(close)<2.8){u.mel={t:0,tg:close,hit:false};if(u.chgT>0){u.chgB=1;u.chgT=0}say(u,'melee')}
@@ -1244,6 +1260,10 @@ if(u.T.b===3&&!u.mel){const m=units.filter(e=>e!==u&&e.hp>0&&e.q.team===q.team&&
 if(m){const mp=m.g.position;u.healing=true;if(flat(p,mp)>2.8)dest=mp.clone().add(p.clone().sub(mp).setY(0).setLength(2.2));else{dest=p.clone();u.repTg=m;m.hp=Math.min(m.max,m.hp+3.5*(T.heal||1)*dt);m.bar.scale.x=m.hp/m.max;if((u.healT-=dt)<0){u.healT=1.2;pop('repair',mp);say(u,'repair');if(!q.team)for(const k of ['a','e','g'])u.d[k]+=.25}}}}
 if(!q.team&&u.hp<u.max*.35&&!u.mel){let m=q.units.filter(e=>e!==u&&e.hp>0);if(!m.length)m=units.filter(e=>e!==u&&e.hp>0&&!e.q.team);
 if(m.length){const c=new THREE.Vector3();m.forEach(e=>c.add(e.g.position));c.divideScalar(m.length).setY(0);if(!u.fled){u.fled=true;pop('fall back',p)}u.healing=true;u.wait=0;dest=flat(p,c)>3?c:p.clone()}}
+// 味方AI(4): HP赤ゾーン(残り35%未満=HP表示が赤になる既存の閾値)の機体が修理を受けている間だけ、小隊方向へゆっくり(歩行で届く短いステップずつ)下がりながら修理を受ける。ウェイポイント指示がある時はそちらを優先し、この後退はしない
+if(!q.team&&u.hp<u.max*.35&&!u.mel&&!u.act&&u.chgT<=0&&!q.path.length&&units.some(e=>e!==u&&e.hp>0&&e.q.team===q.team&&e.T.b===3&&e.repTg===u)){const matesR=q.units.filter(e=>e!==u&&e.hp>0);
+if(matesR.length){const c=new THREE.Vector3();matesR.forEach(e=>c.add(e.g.position));c.divideScalar(matesR.length).setY(0);const dd=flat(p,c);
+if(dd>2.5){const dir=c.clone().sub(p).setY(0).normalize();dest=p.clone().add(dir.multiplyScalar(Math.min(3,dd-1.5)))}else dest=p.clone()}}
 // 機種別の特殊行動・特殊攻撃(整備機の修理に相当する役割固有の動き)。AIが状況で自動使用し、小隊方針で頻度と使い方が変わる
 u.spT-=dt;if(u.burst>0)u.burst-=dt;if(u.mark>0)u.mark-=dt;if(u.chgT>0){u.chgT-=dt;if(!u.mel&&u.chgTg&&u.chgTg.hp>0)dest=u.chgTg.g.position.clone();else if(!u.chgTg||u.chgTg.hp<=0)u.chgT=0}
 if(u.spT<=0&&!u.mel&&!u.act&&!u.giant&&!u.veh){const spE=q.team?1.35:1;
@@ -1252,7 +1272,7 @@ else if(u.T.b===1){if(near&&u.v.length()<=.3&&fight.filter(e=>flat(e.g.position,
 else if(u.T.b===2){if(near){u.burst=3;u.spT=14*spE*(q.pol===2?.7:q.pol===1?1.25:1);pop('rapid',p);play('jet',p,.5,1.4);ghostFx(u);announce(u,'高速機動')}else u.spT=2}
 else if(u.T.b===4){const tg=fight.find(e=>d(e)>T.range&&d(e)<T.range+7&&los(p,e.g.position));if(tg){u.snp=1;fire(u,tg);u.snp=0;u.spT=16*spE*(q.pol===2?.7:q.pol===1?1.25:1);pop('snipe',p);u.snpT=.55;u.wait=Math.max(u.wait,.45);{const st2=u.muzzle.getWorldPosition(new THREE.Vector3()),en2=tg.g.position.clone();en2.y+=1.6;zap(st2,en2,.018,0xff5040,.3,0)}announce(u,'精密狙撃')}else u.spT=2}}
 fix(dest);const full=flat(p,dest),step=full>.3?nav(u,dest):dest,to=step.clone().sub(p);to.y=0;const len=Math.max(to.length(),full);
-u.slow-=dt;motion(u,to,len,(has(u,'ハヤセ')?1.25:1)*(sk(u,'e')>=25?1.2:1)*(sk(u,'e')>=30?1.15:1)*(u.slow>0?.5:1)*(u.chgT>0?2.4:1)*(fight.length?T.sp:slow)*P.sp*(inWood(p)&&u.T.b!==2?.6:1)*slowF(p),dt);
+u.slow-=dt;motion(u,to,len,(has(u,'ハヤセ')?1.25:1)*(sk(u,'e')>=25?1.2:1)*(sk(u,'e')>=30?1.15:1)*(u.slow>0?.5:1)*(u.chgT>0?2.4:1)*(!q.team&&u.aHome&&!q.path.length?1.7:1)*(fight.length?T.sp:slow)*P.sp*(inWood(p)&&u.T.b!==2?.6:1)*slowF(p),dt);
 const target=near||(q.team&&obj&&obj.hp>0&&flat(p,obj.g.position)<T.range?obj:null);u.tgt=target;
 let aim=target?0:Math.sin(u.clock*.7)*.55;if(target!==u.last){u.last=target;u.cd=Math.max(u.cd,P.react*Math.random()*1.5)}
 // 向き管理: 脚(下半身=g)は移動方向、上半身(body)は照準方向を担う。bodyの捻りは±TW(約66°)までに制限し、
