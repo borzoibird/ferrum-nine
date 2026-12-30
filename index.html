@@ -99,6 +99,9 @@ small{font-weight:400;display:block}
 .lead{border:3px solid #ffd35a!important;box-shadow:0 0 8px #ffd35a}.lead::after{content:'★隊長';color:#ffd35a;font-size:10px}
 .pl{pointer-events:auto}.qr{max-width:min(100%,60vh);-webkit-touch-callout:default;user-select:auto;-webkit-user-select:auto}
 #ban{position:fixed;z-index:3;left:0;right:0;top:40%;text-align:center;font-size:32px;font-weight:700;color:var(--sel);background:#000a;padding:8px;pointer-events:none}
+#qrstat{position:fixed;z-index:20;left:50%;top:50%;transform:translate(-50%,-50%);width:min(88vw,430px);box-sizing:border-box;background:#0b1710f5;border:1px solid #6fbf73;color:var(--ink);padding:16px 14px calc(16px + env(safe-area-inset-bottom,0px));text-align:center;font-size:14px;line-height:1.65;box-shadow:0 10px 34px #000d}
+#qrstat b{display:block;font-size:16px;color:var(--sel);margin-bottom:6px}
+#qrstat button{margin-top:12px;padding:9px 26px;font-size:14px}
 #spd{position:fixed;z-index:1;right:10px;top:calc(100px + env(safe-area-inset-top,0px));width:76px;height:36px}
 #plan{display:none;position:fixed;z-index:1;left:8px;right:8px;bottom:calc(76px + env(safe-area-inset-bottom,0px));background:#101a15e6;padding:8px;border-radius:8px;text-align:center}
 #plan button{width:100%;margin:3px 0}
@@ -113,7 +116,7 @@ button{border-radius:0;border:1px solid #6fbf7388}
 button.on{border:2px solid var(--sel);color:var(--sel)}
 canvas:not(#map){filter:sepia(.18) saturate(.95) contrast(1.12) brightness(1.05)}
 #crt{position:fixed;inset:0;z-index:9;pointer-events:none;background:repeating-linear-gradient(to bottom,transparent 0 2px,#0002 2px 3px),repeating-linear-gradient(to right,#ff000004 0 1px,#00ff0004 1px 2px,#0000ff04 2px 3px);box-shadow:inset 0 0 50px 8px #0009}
-body.fp #crt{background:repeating-linear-gradient(to bottom,transparent 0 1px,#0007 1px 3px),repeating-linear-gradient(to right,#ff00000a 0 1px,#00ff000a 1px 2px,#0000ff0a 2px 3px);box-shadow:inset 0 0 90px 22px #000d}
+body.fp #crt{background:repeating-linear-gradient(to bottom,transparent 0 2px,#0002 2px 3px),repeating-linear-gradient(to right,#ff000004 0 1px,#00ff0004 1px 2px,#0000ff04 2px 3px);box-shadow:inset 0 0 90px 22px #000d}
 body.fp canvas:not(#map){filter:sepia(.22) saturate(.78) contrast(1.2) brightness(.97)}
 #crt::after{content:'';position:absolute;left:0;right:0;top:0;height:18%;background:linear-gradient(transparent,#b6f2a814,transparent);animation:sweep 6s linear infinite}
 @keyframes sweep{from{transform:translateY(-100%)}to{transform:translateY(600%)}}
@@ -1063,13 +1066,31 @@ for(const s of scs){const t=att(0,0,W,H,s,true);if(t)return t}
 const tiles=[[.22,.22,.56,.56],[0,0,.58,.58],[.42,0,.58,.58],[0,.42,.58,.58],[.42,.42,.58,.58],[.25,0,.5,1],[0,.3,1,.55]];
 for(const tl of tiles){const sx=W*tl[0],sy=H*tl[1],sw=W*tl[2],sh=H*tl[3],s2=Math.min(2.5,1300/Math.max(sw,sh));const t=att(sx,sy,sw,sh,s2,false)||att(sx,sy,sw,sh,s2,true);if(t)return t}
 return null}
-function loadQR(){if(typeof jsQR!=='function'){const b=banner('読み取り機能を読み込めませんでした。通信環境の良い場所で開き直してください');setTimeout(()=>b.remove(),3200);return}
-const f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>{const file=f.files&&f.files[0];if(!file)return;const url=URL.createObjectURL(file),img=new Image();
-img.onload=()=>{URL.revokeObjectURL(url);let text=null;try{text=decodeQR(img)}catch(e){}
-if(text&&unpack(text)){onTitle=false;onMenu=false;onBattle=false;try{medics()}catch(e){}modes();const b2=banner('セーブデータを読み込みました');setTimeout(()=>b2.remove(),1800)}
-else{const b=banner(text?'QRは読めましたが、セーブデータとして認識できませんでした':'画像からQRコードが見つかりませんでした');setTimeout(()=>b.remove(),2800)}};
-img.onerror=()=>{URL.revokeObjectURL(url);const b=banner('画像を開けませんでした。別の画像で試してください');setTimeout(()=>b.remove(),2800)};
-img.src=url};f.click()}
+let qrInp=null,qrStage=0,qrArmAt=0;
+function qrPanel(html,btnLabel){let p=document.getElementById('qrstat');if(!p){p=document.createElement('div');p.id='qrstat';document.body.appendChild(p)}p.innerHTML=html+(btnLabel?'<br><button type="button">'+btnLabel+'</button>':'');const b=p.querySelector('button');if(b)b.onclick=()=>qrPanelHide();return p}
+function qrPanelHide(){const p=document.getElementById('qrstat');if(p)p.remove();qrStage=0;try{localStorage.removeItem('f9-qrpend')}catch(e){}}
+function qrFail(msg){qrStage=3;qrPanel('<b>読み込めませんでした</b>'+msg,'閉じる')}
+function qrInput(){if(qrInp&&qrInp.isConnected)return qrInp;const f=document.createElement('input');f.type='file';f.accept='image/*';f.setAttribute('aria-hidden','true');f.style.cssText='position:fixed;left:0;bottom:0;width:4px;height:4px;opacity:.01;pointer-events:none;border:0;padding:0;margin:0';f.addEventListener('change',qrPicked);f.addEventListener('cancel',()=>qrPanelHide());document.body.appendChild(f);qrInp=f;return f}
+addEventListener('focus',()=>{if(qrStage===1&&qrArmAt&&Date.now()-qrArmAt>700){const at=qrArmAt;setTimeout(()=>{if(qrStage===1&&qrArmAt===at)qrPanelHide()},1300)}});
+function qrPicked(){const f=qrInp,file=f&&f.files&&f.files[0];try{localStorage.removeItem('f9-qrpend')}catch(e){}
+if(!file){qrFail('画像が選択されませんでした。もう一度お試しください。');return}
+qrStage=2;qrPanel('<b>読み取り中…</b>セーブ画像を解析しています。そのままお待ちください。');
+setTimeout(()=>qrDecode(file),40)}
+function qrDecode(file){let url=null,settled=false;const img=new Image();
+const fail=m=>{if(settled)return;settled=true;if(url)try{URL.revokeObjectURL(url)}catch(e){}qrFail(m)};
+img.onload=()=>{if(settled)return;settled=true;if(url)try{URL.revokeObjectURL(url)}catch(e){}let text=null,err=null;try{text=decodeQR(img)}catch(e){err=e}
+if(text&&unpack(text)){qrPanelHide();onTitle=false;onMenu=false;onBattle=false;try{medics()}catch(e){}modes();const b2=banner('セーブデータを読み込みました');setTimeout(()=>b2.remove(),1800)}
+else if(err)qrFail('読み取り処理でエラーが発生しました（'+String(err&&err.message||err).slice(0,60)+'）。別の画像で試してください。');
+else qrFail(text?'QRは読めましたが、セーブデータとして認識できませんでした。FERRUM NINEのセーブ画像か確認してください。':'画像からQRコードが見つかりませんでした。セーブ画像全体が写っている画像を選んでください。')};
+img.onerror=()=>fail('画像を開けませんでした。写真アプリで開ける画像か確認して、別の画像で試してください。');
+setTimeout(()=>fail('画像の読み込みがタイムアウトしました。もう一度試してください。'),25000);
+try{url=URL.createObjectURL(file);img.src=url}catch(e){const r=new FileReader();r.onload=()=>{img.src=r.result};r.onerror=()=>fail('画像ファイルを開けませんでした。');try{r.readAsDataURL(file)}catch(e2){fail('画像ファイルを開けませんでした。')}}}
+function loadQR(){if(qrStage===1||qrStage===2)return;const open=()=>{const f=qrInput();try{f.value=''}catch(e){}try{localStorage.setItem('f9-qrpend',''+Date.now())}catch(e){}
+qrStage=1;qrArmAt=Date.now();qrPanel('<b>セーブ画像の読み込み</b>保存したセーブQR画像を選んでください。','やめる');
+try{f.click()}catch(e){qrFail('ファイル選択を開けませんでした（'+String(e&&e.message||e).slice(0,60)+'）。ブラウザを変えて試してください。')}};
+if(typeof jsQR==='function'){open();return}
+qrPanel('<b>準備中…</b>読み取り機能を読み込んでいます。');
+const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';s.onload=()=>{if(typeof jsQR==='function')open();else qrFail('読み取り機能を読み込めませんでした。通信環境の良い場所で開き直してください。')};s.onerror=()=>qrFail('読み取り機能を読み込めませんでした。通信環境の良い場所で開き直してください。');document.head.appendChild(s)}
 function modes(unlock){onTitle=false;bgmSync();const m=screen(),h=el('b','作戦選択');h.style.marginTop='auto';
 if(unlock===true){const u=el('b','レベル上限が30まで解放された！');u.style.cssText='color:var(--sel);font-size:17px';el('div','ストーリー編を制覇した。これからは学習Lv30まで成長できる。')}
 el('div',phaseName()+'　第'+phaseLocal()+'話');
@@ -1094,7 +1115,8 @@ const row=el('div','','row');btn(row,'タイトルへ戻る',()=>title(),'back')
 function beginNew(){data=fresh();data.start=[1,0,2];medics();save();onTitle=false;bgmSync();modes()}
 function newGameAsk(){const m=screen();const h=el('b','はじめから');h.style.marginTop='auto';el('div','今の進行状況を消して、最初から始めますか？');const row=el('div','','row');btn(row,'やめる',()=>title(),'back');btn(row,'最初から始める',()=>{audio();beginNew()},'big');m.lastChild.style.marginBottom='auto'}
 function continueMenu(){const m=screen();const h=el('b','つづきから');h.style.marginTop='auto';btn(m,'保存データで続きから<small>この端末に保存された進行状況で再開します</small>',()=>{audio();onTitle=false;bgmSync();modes()},'big tbtn');btn(m,'セーブQRを読み込む<small>保存しておいたQR画像から進行状況を復元します</small>',()=>{audio();loadQR()},'big tbtn');btn(m,'タイトルへ戻る',()=>title(),'back');m.lastChild.style.marginBottom='auto'}
-function title(){const m=screen();m.classList&&m.classList.add('title');const logo=el('div',LOGO,'logo');logo.style.marginTop='auto';el('div',FACES.map((f,i)=>'<img src="'+f+'" alt="" style="border-color:'+COL[i/3|0]+';animation-delay:'+i*.07+'s">').join(''),'crew');btn(m,'はじめから',()=>{audio();const has=data.stage>1||(data.btb||0)>0||data.squads.flat().some(d=>(d.a||0)+(d.e||0)+(d.g||0)+(d.m||0)>0);has?newGameAsk():beginNew()},'big tbtn start');btn(m,'つづきから',()=>{audio();continueMenu()},'big tbtn');btn(m,'マニュアル',()=>{audio();manual()},'big tbtn');m.lastChild.style.marginBottom='auto';onTitle=true;onMenu=false;bgmSync()}
+function title(){try{const qp=+localStorage.getItem('f9-qrpend')||0;if(qp&&Date.now()-qp<1800000&&!document.getElementById('qrstat')){localStorage.removeItem('f9-qrpend');setTimeout(()=>qrPanel('<b>前回の読み込みが中断されました</b>画像を選んでいる間に画面が再読み込みされた可能性があります。お手数ですが「つづきから」→「セーブQRを読み込む」から、もう一度選び直してください。','閉じる'),700)}}catch(e){}
+const m=screen();m.classList&&m.classList.add('title');const logo=el('div',LOGO,'logo');logo.style.marginTop='auto';el('div',FACES.map((f,i)=>'<img src="'+f+'" alt="" style="border-color:'+COL[i/3|0]+';animation-delay:'+i*.07+'s">').join(''),'crew');btn(m,'はじめから',()=>{audio();const has=data.stage>1||(data.btb||0)>0||data.squads.flat().some(d=>(d.a||0)+(d.e||0)+(d.g||0)+(d.m||0)>0);has?newGameAsk():beginNew()},'big tbtn start');btn(m,'つづきから',()=>{audio();continueMenu()},'big tbtn');btn(m,'マニュアル',()=>{audio();manual()},'big tbtn');m.lastChild.style.marginBottom='auto';onTitle=true;onMenu=false;bgmSync()}
 function brief(){onTitle=false;bgmSync();const m=screen(),n=(data.stage-1)%6,h=el('b','作戦説明　第'+data.stage+'次作戦');h.style.marginTop='auto';
 el('div',phaseName()+'　第'+phaseLocal()+'話<br>戦域：'+THEMES[n]+'<br>敵戦力：'+army()[0]+'部隊 '+SQ()+'小隊'+(huge()?'<br>超大型兵器の反応あり':data.stage>1?'<br>中型兵器の反応あり':'')+'');
 if(data.stage<=20)el('b','「'+CH[data.stage-1][0]+'」');el('div','作戦：'+MN[mtype(data.stage)][0]+'<br>'+MN[mtype(data.stage)][1]);
