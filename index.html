@@ -448,7 +448,7 @@ if(!data.swapped){const a=data.squads[1];[a[0],a[1]]=[a[1],a[0]];data.swapped=tr
 data.start=data.start.map(v=>v%3);
 if(!(data.btb>=0))data.btb=0;if(!data.btbV2){data.btb=Math.min(12,(data.btb|0)*2);data.btbV2=2;try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}}data.btb=Math.min(12,data.btb|0);
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}};
-const isEx=()=>data.stage>20,phase=()=>data.stage<=20?'story':data.stage<=40?'extra':'endless',phaseName=()=>phase()==='story'?'ストーリー編':phase()==='extra'?'エクストラ編':'エンドレス編',phaseLocal=()=>data.stage<=20?data.stage:data.stage<=40?data.stage-20:data.stage-40,POW=()=>data.stage<=20?1+.035*(data.stage-1):1+.035*19+(data.stage-20)*.17;
+const isEx=()=>data.stage>20,phase=()=>data.stage<=20?'story':data.stage<=40?'extra':'endless',phaseName=()=>phase()==='story'?'ストーリー編':phase()==='extra'?'エクストラ編':'エンドレス編',phaseLocal=()=>data.stage<=20?data.stage:data.stage<=40?data.stage-20:data.stage-40,POW=()=>data.stage<=20?1+.048*(data.stage-1):1+.048*19+(data.stage-20)*.105;
 const lv=n=>Math.min(data.stage>20?30:10,Math.floor(Math.sqrt((n||0)/2.5)));
 const AB={a:['射撃',['精密射撃','脚部狙い','二連射','貫通射撃','制圧射撃','神射']],e:['回避',['緊急後退','カウンター','回り込み','残像','瞬身','神速']],g:['防御',['踏ん張り','かばう','不屈','重装甲化','再生装甲','金剛']],m:['格闘',['踏み込み','強打','連撃','豪腕','鬼神','修羅']]},AT=[3,6,10,15,25,30];
 const sk=(u,k)=>u.q.team?(u.esk||0):lv(u.d[k]);
@@ -609,7 +609,7 @@ const k=q.team?POW():1,max=T.hp*k;
 const per=PER[q.team?Math.random()*3|0:PERS[q.n*3+i]];off.x+=(Math.random()-.5)*.4;off.z+=(Math.random()-.5)*2.4;
 [body,arm,gun,pel,head,...legs.flatMap(l=>[l.hip,l.knee,l.ankle])].forEach(bake);
 const o={g,q,T,d:u,per,arm,gun,stake,mw,muzzle,hull,sub,hitAt:0,mel:null,mcd:0,name:q.team?'':NAMES[q.n*3+i],key:'',wait:0,move:2+Math.random()*3,side:null,clock:Math.random()*20,last:null,pel,roll:0,dustT:0,body,legs,jet,head,v:new THREE.Vector3(),rc:0,ph:0,sq:0,sv:0,pit:0,lag:0,lean:0,sway:0,rcP:0,rcV:0,tvx:0,tvz:0,stride:0,act:null,mass:[1.2,1.5,.8,1.2,1.1][t],tn:2+Math.random()*4,taunt:0,healT:0,healing:false,kx:0,kz:0,tx:0,tz:0,cv:null,cvT:0,slow:0,spT:6+Math.random()*8,burst:0,mark:0,chgT:0,chgTg:null,chgB:0,retreated:false,endured:false,bar,off,max,hp:max,dmg:T.dmg*(q.team?.65*k:1+.05*lv(u.a)),eva:T.eva+(q.team?.01*Math.min(20,data.stage):.025*lv(u.e)),grd:T.grd+(q.team?.01*Math.min(20,data.stage):.03*lv(u.g)),cd:Math.random()*1.5};o.ph=Math.random()*6;
-if(u.veh)vehicle(o,u.veh);if(u.giant)giant(o,u.giant);if(q.team)o.esk=data.stage<=5?0:data.stage<=10?3:data.stage<=15?6:data.stage<=20?10:data.stage<=28?15:data.stage<=36?25:30;
+if(u.veh)vehicle(o,u.veh);if(u.giant)giant(o,u.giant);if(q.team)o.esk=data.stage<=5?0:data.stage<=10?3:data.stage<=15?6:data.stage<=20?10:Math.min(30,10+((data.stage-20)*.75|0));
 q.units.push(o);units.push(o)}
 // 大型・中型兵器。hp/威力/射撃間隔/射程/速度、範囲攻撃の威力/半径/間隔
 const GK={arachne:{n:'大型四脚兵器「アラクネ」',hp:320,dmg:20,cd:3.3,range:17,sp:1.3,legs:4,s:1.6,aoe:7,r:4.2,ai:7},scorp:{n:'六脚自律砲台「スコルプ」',hp:170,dmg:13,cd:2.6,range:15,sp:1.9,legs:6,s:.85,aoe:5,r:3.2,ai:8},hound:{n:'無人逆関節機「ハウンド」',hp:150,dmg:9,cd:1.5,range:13,sp:3,legs:2,s:1,aoe:4,r:3,ai:7.5}};
@@ -633,7 +633,7 @@ if(z.a!=null){play('smash',z.p,1,.6);quake(z.p,.9);for(const e of units)if(e.hp>
 for(let k=0;k<5;k++){const q=z.p.clone();q.x+=(Math.random()-.5)*z.r*1.4;q.z+=(Math.random()-.5)*z.r*1.4;q.y=hgt(q.x,q.z);zap(q.clone().setY(q.y+14),q,.09,0xff9030,.25,0);explodeSmall(q)}play('boom',z.p,.8);quake(z.p,.6);
 for(const e of units)if(e.hp>0&&!e.q.team&&flat(e.g.position,z.p)<z.r)land({u:{...z.u,src:z.u,dmg:z.dmg},target:e})}}
 GK.behemoth={n:'陸上戦艦「ベヘモス」',huge:1,hp:1700,dmg:42,cd:3.6,range:24,sp:.9,aoe:13,r:6,ai:4.5};
-GK.titan={n:'暴走試作機「テュポーン」',huge:1,hp:2400,dmg:50,cd:3.6,range:24,sp:1.2,aoe:15,r:6.5,ai:4};
+GK.titan={n:'暴走試作機「テュポーン」',huge:1,hp:2200,dmg:46,cd:3.6,range:24,sp:1.2,aoe:15,r:6.5,ai:4};
 function titan(o,kind){const K=GK[kind],g=o.g,c=army()[1],hull=L(c),sub=L(shade(c,.55)),dark=L(0x25292c),steel=L(0x8d969c),red=L(0x8a2a1c),eye=B(0xff2010);[o.body,o.pel,...o.legs.map(l=>l.hip)].forEach(x=>g.remove(x));
 const core=new THREE.Group(),tur=new THREE.Group(),muz=new THREE.Object3D();g.add(core,tur);o.gl=[];
 const turret=(x,y,z,k,p)=>{box(1.2*k,.6*k,1.3*k,sub,x,y,z,p);for(const d of [-.25,.25])box(.18*k,.18*k,1.8*k,dark,x+d*k,y,z+1.3*k,p);box(.3*k,.12*k,.06,eye,x,y+.2*k,z+.68*k,p)};
@@ -885,7 +885,7 @@ const UQ={'アキヤマ':['烈火撃',{a:5,g:5},'近接武器の威力が1.8倍�
 const meets=(d,n)=>Object.entries(UQ[n][1]).every(([k,v])=>lv(d[k])>=v),has=(u,n)=>!u.q.team&&u.name===n&&meets(u.d,n);
 // ===== 作戦の種類・ストーリー・敵エース =====
 const MTS=['kill','kill','defend','kill','boss','escort','kill','time','defend','boss','kill','escort','time','kill','boss','defend','escort','time','kill','boss'],mtype=n=>n<=20?(MTS[n-1]||'kill'):['kill','defend','escort','time','boss'][(n-21)%5];
-const huge=()=>data.stage===10||data.stage===20||data.stage===40,SQ=()=>huge()?2:data.stage<=20?Math.min(5,3+((data.stage-1)/5|0)):Math.min(5,3+(((data.stage-20)-1)>>1));
+const huge=()=>data.stage===10||data.stage===20||data.stage===40,SQ=()=>huge()?2:data.stage<=20?Math.min(5,3+((data.stage-2)/5|0)):Math.min(5,3+(((data.stage-20)-1)>>1));
 const MN={kill:['殲滅戦','敵BTを全機撃破せよ。'],defend:['拠点防衛','自軍後方の通信拠点を守り抜け。耐え切るか敵を全滅させれば勝利。'],boss:['エース討伐','敵エースBTを含む部隊を全滅させよ。'],escort:['車両護衛','補給車両を敵陣の奥まで護衛せよ。味方が近くにいないと車両は止まる。'],time:['時間制限','敵の増援が来る前に、制限時間内で敵BTを全機撃破せよ。']};
 const ACE=['黒鴉（クロガラス）','鉄仮面のヴォルフ','紅蓮のイグニス'],ACECOL={'黒鴉（クロガラス）':0x17181c,'鉄仮面のヴォルフ':0x62666b,'紅蓮のイグニス':0xb01e24};
 // [話者番号(-1は司令部), セリフ]
@@ -1061,7 +1061,7 @@ el('div',phaseName()+'　第'+phaseLocal()+'話');
 const ttl=data.stage<=20&&CH[data.stage-1]?'「'+CH[data.stage-1][0]+'」':'';
 btn(m,'次のミッションへ進む　第'+data.stage+'次作戦<small>'+phaseName()+' 第'+phaseLocal()+'話 '+ttl+'を進める。</small>',()=>{const pp=pendingPost;pendingPost=null;pp?scene(talk('post',pp),brief):brief()},'big').style.flex='none';
 btn(m,'BTB（Bipedal Tank Battle）<small>BT同士の一騎打ちで最強を決める公式リーグ。ランクを勝ち上がった者だけが、頂点の舞台に立てる。</small>',()=>btbRank()).style.flex='none';
-const qb=btn(m,'進行状況を保存する（QR発行）',saveQR);qb.style.flex='none';qb.style.marginTop='30px';m.lastChild.style.marginBottom='auto'}
+const qb=btn(m,'進行状況を保存する（QR発行）',saveQR);qb.style.flex='none';qb.style.marginTop='30px';btn(m,'タイトルへ戻る',()=>title(),'back');m.lastChild.style.marginBottom='auto'}
 function medics(){if(!data.lead)data.lead=[0,0,0];if(!data.st)data.st={story:Math.min(20,data.stage||1),ex:1};if(data.mode==='ex')data.stage=20+(data.st.ex||data.stage||1);else if(!(data.stage>20))data.stage=data.st.story||data.stage||1;data.mode='story';data.st={story:Math.min(20,data.stage),ex:Math.max(1,data.stage-20)};data.squads.forEach((q,i)=>{if(!q.some(d=>TY[d.t].b===3))q[[2,0,2][i]].t=3});save()}
 function manual(){const m=screen();const h=el('b','マニュアル');h.style.marginTop='auto';
 const H=s=>{el('b',s).className='manh'},P=s=>{el('div',s).className='man'};
@@ -1186,7 +1186,11 @@ if(key!==u.key){u.key=key;u.wait=P.react*(.4+Math.random()*1.2);u.side=null}
 // 戦闘中はときどき自分の判断で位置を変える
 if(near&&(u.move-=dt)<0){u.move=2+Math.random()*3;const r=Math.atan2(near.g.position.x-p.x,near.g.position.z-p.z)+(Math.random()<.5?1.57:-1.57);u.side=new THREE.Vector3(p.x+Math.sin(r)*2,0,p.z+Math.cos(r)*2)}
 if(u.side&&(!near||flat(p,u.side)<.5))u.side=null;
-let dest=!fight.length?q.goal.clone().add(u.off):u.side?u.side.clone():near&&d(near)<=T.range*P.keep?p.clone():(near||fight[0]).g.position.clone();
+// 敵AI: 射線が切れたまま3秒経ったら位置を変える(柱の陰などで両軍が止まり続ける停滞の防止)
+if(q.team&&!u.mel&&!u.act){const foeN=fight[0]||units.filter(e=>e.hp>0&&!e.q.team&&d(e)<30).sort((a,b)=>d(a)-d(b))[0];
+if(foeN&&!near){u.losT=(u.losT||0)+dt;if(u.losT>3){u.losT=0;const a=Math.atan2(foeN.g.position.x-p.x,foeN.g.position.z-p.z)+(Math.random()<.5?1:-1)*(.7+Math.random()*.6);u.rep=new THREE.Vector3(p.x+Math.sin(a)*5,0,p.z+Math.cos(a)*5);fix(u.rep)}}else u.losT=0;
+if(u.rep&&(near||flat(p,u.rep)<.7))u.rep=null}else u.rep=null;
+let dest=u.rep&&!near?u.rep.clone():!fight.length?q.goal.clone().add(u.off):u.side?u.side.clone():near&&d(near)<=T.range*P.keep?p.clone():(near||fight[0]).g.position.clone();
 if(fight.length&&!u.side&&((q.pol===1&&!near)||(q.pol===2&&q.path.length)))dest=q.goal.clone().add(u.off);
 if(!u.giant&&fight.length&&(near||u.cv)&&q.pol!==2&&!(u.T.b===0&&near&&d(near)<8)){const c=coverSpot(u,near||fight[0],dt);if(c&&(q.pol!==1||flat(c,q.goal)<9))dest=c}
 if(q.focus&&q.focus.hp>0&&!cands.includes(q.focus))dest=q.focus.g.position.clone();
@@ -1339,7 +1343,7 @@ let btbFight=null,pendingPost=null;
 const BTBR=[
 {n:'D',hp:.85,dmg:.78,eva:.02,tp:[0,1,2,3,4],qp:[0],xp:24,esk:0},
 {n:'D+',hp:.96,dmg:.87,eva:.03,tp:[0,1,2,3,4,5,6],qp:[0,1,2],xp:32,esk:1},
-{n:'C',hp:1.08,dmg:.97,eva:.04,tp:[0,1,2,3,4,5,6,7,8,9],qp:[0,1,2,3,4],xp:42,esk:3},
+{n:'C',hp:1.2,dmg:1.06,eva:.05,tp:[0,1,2,3,4,5,6,7,8,9],qp:[0,1,2,3,4],xp:42,esk:5},
 {n:'C+',hp:1.21,dmg:1.07,eva:.05,tp:[3,4,5,6,7,8,9,10,11,12],qp:[2,3,4,5,6],xp:54,esk:5},
 {n:'B',hp:1.36,dmg:1.17,eva:.06,tp:[5,6,7,8,9,10,11,12,13,14],qp:[5,6,7,8,9,10,11,12],xp:68,esk:7},
 {n:'B+',hp:1.52,dmg:1.28,eva:.07,tp:[7,8,9,10,11,12,13,14,15,16],qp:[7,8,9,10,11,12,13,14],xp:84,esk:9},
