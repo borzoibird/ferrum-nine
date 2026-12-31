@@ -245,8 +245,14 @@ const C=new THREE.PerspectiveCamera(50,1,1,500),look=new THREE.Vector3();
 let yaw,pitch,dist,note='',noteT=0,follow=false;
 function cam(){C.position.set(look.x+dist*Math.cos(pitch)*Math.sin(yaw),dist*Math.sin(pitch),look.z+dist*Math.cos(pitch)*Math.cos(yaw));C.lookAt(look)}
 let followUnit=null,camFP=false;
-// 頭部カメラ専用の振動インパルス(歩行の着地=fpStep / 被ダメージ=fpHit / 回避行動=fpDodge)。通常・追従カメラでは一切使わない
-let fpStep=0,fpHit=0,fpDodge=0,fpHitAt=0,fpWasAct=false,fpRetMode='';const fpRM=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+// 頭部カメラ専用の振動インパルス(歩行の着地バースト=fpBurst / ローラーのガタガタ=fpRoll / 被ダメージ=fpHit / 回避行動=fpDodge)。通常・追従カメラでは一切使わない
+let fpHit=0,fpDodge=0,fpHitAt=0,fpWasAct=false,fpRetMode='';const fpRM=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+// 歩行振動は「一歩ごとの短い減衰バースト」: 接地のたびにfpBurstTが0へ戻り、数回の小刻みな揺れが急速に減衰して次の接地までほぼ収まる。周波数・振幅・位相は一歩ごとにばらつかせる
+let fpBurstT=9,fpBurstF=26,fpBurstA=1,fpBurstPh=0;
+// ローラー走行専用の連続ガタガタ振動: 包絡fpRollAmtが走行開始/停止へ滑らかに追従し、中身は高周波の合成波+ランダムで「悪路を走る車」の質感にする
+let fpRollAmt=0,fpRollT=0;
+// 頭部カメラの平滑化状態(位置・向きをバネ減衰で追従させ、動き始めと終わりに緩急を付ける)。対象機が替わったら現在値へスナップして飛ばさない
+let fpSmPos=null,fpSmVel=null,fpSmYaw=0,fpSmPit=0,fpSmYawV=0,fpSmPitV=0,fpSmUnit=null;
 // 頭部カメラHUDの数値表示用キャッシュ(変化した時だけDOMを触る)と、分断配置で孤立した小隊の参照
 let fpTxt={},fpSegN={},fpTapeBuilt=false,fpCol='';const fpDirV=typeof THREE!=='undefined'?new THREE.Vector3():null;let isoSquad=null;
 const pins=[];
@@ -376,6 +382,11 @@ else{const door=seg(new THREE.BoxGeometry(8.6,3.8,.8),0x8a4b32,gx,1.9,gz);const 
 const swS=mkSw(gx,gz+7,1),swN=mkSw(gx,gz-7,-1);L2.sw=swS.v;L2.sw2=swN.v;L2.sws=[swS,swN];return L2});
 gim=lines[0];gim.lines=lines;gim.ring=lines[0].sws[0].ring;gim.lamp=lines[0].sws[0].lamp;
 WALLS=rocks.concat(solids)}
+// 経路探索の余白: 機体の物理的な衝突半径は motion() の押し出し o.r+0.8。これより小さい余白で「通れる」と判定すると、
+// 壁と障害物の近接でできた狭い隙間やコの字型の袋小路へ経路が入り込み、押し出しに阻まれて永遠に進めなくなる。
+// そのためセル判定(NAV_M)・区間判定(SEG_M)とも物理半径より十分大きく取り、通れない幅の隙間は最初から通行不可にする。
+// 生成後検証の到達判定も同じ余白で揃え、検証を通った通路は実際の経路探索でも必ず使えるようにする
+const NAV_M=1.35,SEG_M=1.05;
 // 生成後検証: (1)全ライン開通状態で全エリア・全制御盤へ到達できること (2)各ライン単独閉鎖状態で、その両側の制御盤がそれぞれの側から到達できること。
 // 塞がっている場合は通路内の障害物を取り除き、制御盤はまず到達可能な位置へ移設し、それでも届かなければ塞ぐ障害物を近い順に取り除く。ギミック自体の壁(gw)と扉ブロッカー(gb)は除去対象にしない
 function verifyStage(stage){if(!gim||!gim.lines||!gim.lines.length)return;const specs=gimSpecs(stage);if(!specs.length)return;
@@ -383,7 +394,7 @@ const LO=layoutOf(stage),SXF=(BX+1)/30,SZF=(BZ+1)/45,spawns=LO.d.map(d=>({x:d[0]
 const southSeed=spawns.reduce((a,b)=>b.z>a.z?b:a,spawns[0]),northSeed=LO.div?spawns[LO.iso]:{x:0,z:-BZ+5};
 const xs=[],zs=[];for(let x=-BX;x<=BX;x+=2)xs.push(x);for(let z=-BZ;z<=BZ;z+=2)zs.push(z);
 const W=xs.length,H=zs.length,cells=[];for(let j=0;j<H;j++)for(let i=0;i<W;i++)cells.push({x:xs[i],z:zs[j]});
-const bfs=(seed,list)=>{const free=cells.map(c=>!list.some(o=>Math.hypot(c.x-o.x,c.z-o.z)<o.r+1.1));let s=-1,bd=1e18;for(let i=0;i<cells.length;i++)if(free[i]){const d=Math.hypot(cells[i].x-seed.x,cells[i].z-seed.z);if(d<bd){bd=d;s=i}}const seen=new Set();if(s<0)return{seen,free};
+const bfs=(seed,list)=>{const free=cells.map(c=>!list.some(o=>Math.hypot(c.x-o.x,c.z-o.z)<o.r+NAV_M));let s=-1,bd=1e18;for(let i=0;i<cells.length;i++)if(free[i]){const d=Math.hypot(cells[i].x-seed.x,cells[i].z-seed.z);if(d<bd){bd=d;s=i}}const seen=new Set();if(s<0)return{seen,free};
 seen.add(s);const q=[s];for(let n2=0;n2<q.length;n2++){const c=q[n2],ci=c%W,cj=(c/W)|0;for(const D of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const i2=ci+D[0],j2=cj+D[1];if(i2<0||i2>=W||j2<0||j2>=H)continue;const t=j2*W+i2;if(seen.has(t)||!free[t])continue;if(D[0]&&D[1]&&(!free[c+D[0]]||!free[c+D[1]*W]))continue;seen.add(t);q.push(t)}}return{seen,free}};
 const near=(seen,pt,r)=>{for(const k of seen){const c=cells[k];if(Math.hypot(c.x-pt.x,c.z-pt.z)<r)return true}return false};
 const removable=o=>!o.gw&&!o.gb;
@@ -438,18 +449,32 @@ if(gim)for(const L of gim.lines||[gim]){if(!L.done&&(a.z-L.z)*(b.z-L.z)<0)return
 for(let i=1;i<12;i++){const k=i/12,x=a.x+(b.x-a.x)*k,z=a.z+(b.z-a.z)*k,y=a.y+1.6+(b.y-a.y)*k;
 if(y<hgt(x,z)||rocks.some(o=>y<o.top&&Math.hypot(x-o.x,z-o.z)<o.r)||solids.some(o=>y<hgt(o.x,o.z)+3.4&&Math.hypot(x-o.x,z-o.z)<o.r))return false}return true}
 let solids=[],bars=[],WALLS=[],navEpoch=0;
-const walls=()=>WALLS,blocked=v=>Math.abs(v.x)>BX||Math.abs(v.z)>BZ||WALLS.some(o=>Math.hypot(v.x-o.x,v.z-o.z)<o.r+1.1);
+const walls=()=>WALLS,blocked=v=>Math.abs(v.x)>BX||Math.abs(v.z)>BZ||WALLS.some(o=>Math.hypot(v.x-o.x,v.z-o.z)<o.r+NAV_M);
 const nearGap=(x,z,r)=>bars.some(([bz,...g])=>Math.abs(z-bz)<r+2||Math.abs(z-bz)<r+9&&g.some(gx=>Math.abs(x-gx)<7));
 function fix(v){for(const o of walls()){const dx=v.x-o.x,dz=v.z-o.z,d=Math.hypot(dx,dz)||.01;if(d<o.r+1.2){v.x=o.x+dx/d*(o.r+1.2);v.z=o.z+(dz||.01)/d*(o.r+1.2)}}return v}
-function clear(a,b){const dx=b.x-a.x,dz=b.z-a.z,l=dx*dx+dz*dz||1;return !walls().some(o=>{const k=Math.max(0,Math.min(1,((o.x-a.x)*dx+(o.z-a.z)*dz)/l));return Math.hypot(a.x+dx*k-o.x,a.z+dz*k-o.z)<o.r+.9})}
-function route(a,b){const OX=BX+1,OZ=BZ+1,W=OX+1,H=OZ+1,id=v=>Math.max(0,Math.min(H-1,Math.round((v.z+OZ)/2)))*W+Math.max(0,Math.min(W-1,Math.round((v.x+OX)/2))),at=i=>new THREE.Vector3(i%W*2-OX,0,(i/W|0)*2-OZ),ws=walls(),free=i=>{const v=at(i);return Math.abs(v.x)<=BX-1&&Math.abs(v.z)<=BZ-1&&!ws.some(o=>Math.hypot(v.x-o.x,v.z-o.z)<o.r+1.1)};
+const segHit=(ax,az,bx,bz,ws,m)=>{const dx=bx-ax,dz=bz-az,l=dx*dx+dz*dz||1;return ws.some(o=>{const k=Math.max(0,Math.min(1,((o.x-ax)*dx+(o.z-az)*dz)/l));return Math.hypot(ax+dx*k-o.x,az+dz*k-o.z)<o.r+m})};
+function clear(a,b){return !segHit(a.x,a.z,b.x,b.z,walls(),SEG_M)}
+function route(a,b,av){const OX=BX+1,OZ=BZ+1,W=OX+1,H=OZ+1,id=v=>Math.max(0,Math.min(H-1,Math.round((v.z+OZ)/2)))*W+Math.max(0,Math.min(W-1,Math.round((v.x+OX)/2))),at=i=>new THREE.Vector3(i%W*2-OX,0,(i/W|0)*2-OZ),ws=walls();
+// セルの通行可否は全セル分を先に計算する(障害物を NAV_M ぶん膨らませ、機体が通れない幅の隙間はセル自体を通行不可にする)
+const fr=new Uint8Array(W*H);for(let i2=0;i2<W*H;i2++){const v=at(i2);fr[i2]=Math.abs(v.x)<=BX-1&&Math.abs(v.z)<=BZ-1&&!ws.some(o=>Math.hypot(v.x-o.x,v.z-o.z)<o.r+NAV_M)?1:0}
+// スタック回避点(av): 詰まった経由点付近を一時的に通行不可にする。ただし開始位置のすぐ周囲は対象外(袋小路の中から出られなくなるのを防ぐ)
+const avB=i=>{if(!av||!av.length)return false;const v=at(i);return flat(v,a)>2.05&&av.some(o=>Math.hypot(v.x-o.x,v.z-o.z)<o.r)},free=i=>fr[i]&&!avB(i);
 const s=id(a),prev=new Map([[s,s]]),list=[s];let best=s,bd=1e9;
 for(let n=0;n<list.length;n++){const c=list[n],v=at(c),d=Math.hypot(v.x-b.x,v.z-b.z);if(d<bd){bd=d;best=c}if(d<1.5)break;
-for(const [i,j] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const x=c%W+i,z=(c/W|0)+j,t=z*W+x;if(x<0||x>=W||z<0||z>=H||prev.has(t)||!free(t)||(i&&j&&(!free(c+i)||!free(c+j*W))))continue;prev.set(t,c);list.push(t)}}
-const path=[];for(let c=best;c!==s;c=prev.get(c))path.unshift(at(c));if(bd<2.6)path.push(b.clone());return path}
-function nav(u,dest){const p=u.g.position;if(clear(p,dest)){u.nav=null;return dest}
-if(!u.nav||u.navE!==navEpoch||flat(u.navTo,dest)>3){u.nav=route(p,dest);u.navTo=dest.clone();u.navE=navEpoch}
-while(u.nav.length>1&&(flat(p,u.nav[0])<1.3||clear(p,u.nav[1])))u.nav.shift();return u.nav[0]||dest}
+for(const [i,j] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const x=c%W+i,z=(c/W|0)+j,t=z*W+x;if(x<0||x>=W||z<0||z>=H||prev.has(t)||!free(t)||(i&&j&&(!free(c+i)||!free(c+j*W))))continue;
+// セル同士が両方通行可でも、その間の区間が障害物へ SEG_M 未満まで近づく移動(角抜け・狭い隙間のすり抜け)は経路に使わない
+if(segHit(v.x,v.z,x*2-OX,z*2-OZ,ws,SEG_M))continue;prev.set(t,c);list.push(t)}}
+const path=[];for(let c=best;c!==s;c=prev.get(c))path.unshift(at(c));
+// 目標点へは、最後の区間が膨らませ判定を通過できる場合だけ直進でつなぐ(通れない隙間の奥の目標を無理に目指して詰まらないように)
+if(bd<2.6){const lp=path.length?path[path.length-1]:a;if(!segHit(lp.x,lp.z,b.x,b.z,ws,SEG_M)&&!(av&&av.some(o=>Math.hypot(b.x-o.x,b.z-o.z)<o.r)))path.push(b.clone())}return path}
+function nav(u,dest){const p=u.g.position,av=u.avoid&&u.avoid.length?u.avoid:null;
+// 回避点の上を横切る近道は使わない(迂回経路を素直にたどらせる)
+const crossAv=(a,b)=>av?av.some(o=>{const dx=b.x-a.x,dz=b.z-a.z,l=dx*dx+dz*dz||1,k=Math.max(0,Math.min(1,((o.x-a.x)*dx+(o.z-a.z)*dz)/l));return Math.hypot(a.x+dx*k-o.x,a.z+dz*k-o.z)<o.r+.4}):false;
+if(!crossAv(p,dest)&&clear(p,dest)){u.nav=null;return dest}
+if(!u.nav||u.navE!==navEpoch||flat(u.navTo,dest)>3){u.nav=route(p,dest,av);u.navTo=dest.clone();u.navE=navEpoch;
+// 回避点のせいで経路が作れない場合は回避自体を諦めて引き直す(回避が新たな詰みの原因にならないように)
+if(av&&!u.nav.length){u.avoid=[];u.nav=route(p,dest)}}
+while(u.nav.length>1&&(flat(p,u.nav[0])<1.3||(!crossAv(p,u.nav[1])&&clear(p,u.nav[1]))))u.nav.shift();return u.nav[0]||dest}
 // 塗装の傷と汚れ
 const tex=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d'),r=Math.random;x.fillStyle='#dcdcd6';x.fillRect(0,0,256,256);
 for(let i=0;i<2600;i++){const v=150+r()*105|0;x.fillStyle=`rgba(${v},${v},${v-8},.5)`;x.fillRect(r()*256,r()*256,1+r()*3,1+r()*3)}
@@ -878,7 +903,7 @@ const footWorld=i=>{const L=u.legs[i],TG=u._tg&&u._tg[i],aa=TG?TG[0]:L.hip.rotat
 const desired=i=>{const sx=u.fx0[i],ld=.105+.06*(u.wF||1.36);return{x:p.x+sx*csH+u.v.x*ld,z:p.z-sx*snH+u.v.z*ld}};
 if(gait){let settled=true;
 for(let i=0;i<2;i++){const sw=u.fsw[i];
-if(sw){sw.t+=dt;if(sw.t>=sw.dur){const w=footWorld(i);u.fsw[i]=null;u.fp[i]={x:w.x,z:w.z,y:hgt(w.x,w.z)};u.fyaw[i]=Hu;u.land[i]=0;(u._lz0=u._lz0||[null,null])[i]=(()=>{const DL=u.legs[i],daa=DL.hip.rotation.x,dkk=DL.knee.rotation.x,dlz=-.55*Math.sin(daa)-.47*Math.sin(daa+dkk),dsx=DL.hip.position.x;return{x:p.x+dsx*csH+dlz*snH,z:p.z-dsx*snH+dlz*csH,b:1}})();u.sv-=.16*m;play('step'+(Math.random()*3|0),p,.55*m,1.25-m*.2);puff({x:w.x,z:w.z},Hu);if(u===followUnit&&camFP)fpStep=1}}
+if(sw){sw.t+=dt;if(sw.t>=sw.dur){const w=footWorld(i);u.fsw[i]=null;u.fp[i]={x:w.x,z:w.z,y:hgt(w.x,w.z)};u.fyaw[i]=Hu;u.land[i]=0;(u._lz0=u._lz0||[null,null])[i]=(()=>{const DL=u.legs[i],daa=DL.hip.rotation.x,dkk=DL.knee.rotation.x,dlz=-.55*Math.sin(daa)-.47*Math.sin(daa+dkk),dsx=DL.hip.position.x;return{x:p.x+dsx*csH+dlz*snH,z:p.z-dsx*snH+dlz*csH,b:1}})();u.sv-=.16*m;play('step'+(Math.random()*3|0),p,.55*m,1.25-m*.2);puff({x:w.x,z:w.z},Hu);if(u===followUnit&&camFP){fpBurstT=0;fpBurstF=19+Math.random()*8;fpBurstA=.8+Math.random()*.45;fpBurstPh=Math.random()*6.283}}}
 else{if(!u.fp[i]){const w=footWorld(i);u.fp[i]={x:w.x,z:w.z,y:hgt(w.x,w.z)};u.fyaw[i]=Hu}
 const d0=desired(i),err=Math.hypot(d0.x-u.fp[i].x,d0.z-u.fp[i].z),yawErr=Math.abs(turnTo(0,Hu-u.fyaw[i],9)),Fp=(u.fp[i].x-p.x)*snH+(u.fp[i].z-p.z)*csH;
 if(err>.12||yawErr>.25)settled=false;
@@ -1399,6 +1424,13 @@ else if(u.T.b===1){if(near&&u.v.length()<=.3&&fight.filter(e=>flat(e.g.position,
 else if(u.T.b===2){if(near){u.burst=3;u.spT=14*spE*(q.pol===2?.7:q.pol===1?1.25:1);pop('rapid',p);play('jet',p,.5,1.4);ghostFx(u);announce(u,'高速機動')}else u.spT=2}
 else if(u.T.b===4){const tg=fight.find(e=>d(e)>T.range&&d(e)<T.range+7&&los(p,e.g.position));if(tg){u.snp=1;fire(u,tg);u.snp=0;u.spT=16*spE*(q.pol===2?.7:q.pol===1?1.25:1);pop('snipe',p);u.snpT=.55;u.wait=Math.max(u.wait,.45);{const st2=u.muzzle.getWorldPosition(new THREE.Vector3()),en2=tg.g.position.clone();en2.y+=1.6;zap(st2,en2,.018,0xff5040,.3,0)}announce(u,'精密狙撃')}else u.spT=2}}
 fix(dest);const full=flat(p,dest),step=full>.3?nav(u,dest):dest,to=step.clone().sub(p);to.y=0;const len=Math.max(to.length(),full);
+// スタック検知(保険): 移動目標があるのに一定時間ほとんど進めていない場合は、その場で押し続けず経路を引き直す。
+// 引き直しても同じ場所で詰まる場合は、詰まった経由点付近を一時的に通行不可にして、袋小路から後退・迂回させる(味方・敵共通)
+u.stkC=(u.stkC||0)+dt;if(u.avoid&&u.avoid.length){for(const o of u.avoid)o.t-=dt;u.avoid=u.avoid.filter(o=>o.t>0)}
+if(full>1.5&&!u.act&&!u.mel){if(!u.stkA){u.stkA=p.clone();u.stkT=0}
+if(flat(p,u.stkA)>.9){u.stkA.copy(p);u.stkT=0;u.stkN=0}else if((u.stkT+=dt)>1.4){u.stkT=0;const bp=u.nav&&u.nav.length?u.nav[0].clone():to.length()>.1?p.clone().add(to.clone().setY(0).setLength(Math.min(1.8,to.length()))):p.clone().add(new THREE.Vector3(Math.sin(u.g.rotation.y),0,Math.cos(u.g.rotation.y)).multiplyScalar(1.8));u.stkA.copy(p);u.nav=null;u.navTo=null;
+if(u.stkN&&u.stkLP&&u.stkC-u.stkLT<7&&flat(p,u.stkLP)<2){u.avoid=u.avoid||[];u.avoid.push({x:bp.x,z:bp.z,r:2.3,t:7});if(u.avoid.length>4)u.avoid.shift()}
+u.stkLP=p.clone();u.stkLT=u.stkC;u.stkN=(u.stkN||0)+1}}else{u.stkA=null;u.stkT=0}
 u.slow-=dt;motion(u,to,len,(has(u,'ハヤセ')?1.25:1)*(sk(u,'e')>=25?1.2:1)*(sk(u,'e')>=30?1.15:1)*(u.slow>0?.5:1)*(u.chgT>0?2.4:1)*(!q.team&&u.aHome&&!q.path.length?1.7:1)*(fight.length?T.sp:slow)*P.sp*(inWood(p)&&u.T.b!==2?.6:1)*(u.T.b===2?1:slowF(p)),dt);
 const target=near||(q.team&&obj&&obj.hp>0&&flat(p,obj.g.position)<T.range?obj:null);u.tgt=target;
 let aim=target?0:Math.sin(u.clock*.7)*.55;if(target!==u.last){u.last=target;u.cd=Math.max(u.cd,P.react*Math.random()*1.5)}
@@ -1422,7 +1454,11 @@ else{if((u.glT-=dt)<=0){const al=units.filter(e=>e!==u&&e.hp>0&&e.q.team===q.tea
 if(al.length&&Math.random()<.5)u.gl={u:al[Math.random()*al.length|0],d:1.4+Math.random()*.8};
 else u.gl={s:Math.random()<.6?1:-1,d:.9+Math.random()*.5}}
 const fw=u.g.rotation.y+u.body.rotation.y,dh=hgt(p.x+Math.sin(fw)*7,p.z+Math.cos(fw)*7)-hgt(p.x,p.z);ry=0;rp=clamp(.122-(dh>0?Math.atan2(dh,7):0),-Math.PI/4,Math.PI/4)}
-u.hYaw=turnTo(u.hYaw,ry,3.5*dt);u.hPit=turnTo(u.hPit,rp,3.5*dt);u.head.rotation.y=u.hYaw;u.head.rotation.x=u.hPit}
+// 頭部追従は等速のturnToではなくバネ減衰で寄せる: 動き始めはゆっくり加速し、目標付近では減速して止まる(急な開始/停止の角を無くす)。可動域でクランプした時は速度も消す
+if(u.hYawV===undefined){u.hYawV=0;u.hPitV=0}
+{const hk=64,hc=2*Math.sqrt(hk)*.92,dy=turnTo(0,ry-u.hYaw,9);u.hYawV+=(hk*dy-hc*u.hYawV)*dt;u.hYaw+=u.hYawV*dt;if(u.hYaw>Math.PI/2){u.hYaw=Math.PI/2;u.hYawV=0}else if(u.hYaw<-Math.PI/2){u.hYaw=-Math.PI/2;u.hYawV=0}
+const dp=rp-u.hPit;u.hPitV+=(hk*dp-hc*u.hPitV)*dt;u.hPit+=u.hPitV*dt;if(u.hPit>Math.PI/4){u.hPit=Math.PI/4;u.hPitV=0}else if(u.hPit<-Math.PI/4){u.hPit=-Math.PI/4;u.hPitV=0}}
+u.head.rotation.y=u.hYaw;u.head.rotation.x=u.hPit}
 {let el=0,yw=0;u._gYaw=0;u._gPit=0;if(target&&!u.mel){const tp=target.g.position,W2=EQ[u.d.q||0],kind2=W2.fx||(W2.h||u.T.b===1?'heavy':W2.l||u.T.b===2?'mg':'shell'),arcF={shell:.07,heavy:.2,mg:.01,gatling:.01,shotgun:.02,missile:.28,rocket:.05,grenade:.38,plasma:.02,cryo:.03}[kind2]||0;u.body.updateWorldMatrix(true,false);const mz=u.body.worldToLocal(u.muzzle.getWorldPosition(new THREE.Vector3())),v=u.body.worldToLocal(new THREE.Vector3(tp.x,tp.y+1.6,tp.z)).sub(mz),flatD=Math.hypot(v.x,v.z)||1,span=Math.hypot(v.x,v.y,v.z);v.y+=4*arcF*span;u._gYaw=Math.atan2(v.x,v.z);u._gPit=Math.atan2(v.y,flatD);yw=clamp(u._gYaw,-.65,.65);el=clamp(u._gPit,-.45,.95)}
 // 銃口の照準: gunグループ(肩ピボット)ごと回すだけなので、腕の形状・肘の曲げはモデル通り維持される
 u.gk=u.gk||0;u.gkV=u.gkV||0;u.gkV+=(-190*u.gk-15*u.gkV)*dt;u.gk=clamp(u.gk+u.gkV*dt,-.2,1.1);
@@ -1552,16 +1588,26 @@ const gq=document.createElement('button');gq.id='gq';const gqText=()=>gq.textCon
 function loop(t){requestAnimationFrame(loop);if(qLv===0&&t-lastRun<31)return;lastRun=t;const dt=Math.min((t-last)/1000,.05);last=t;if(run&&!paused){update(dt*.4*gameSpd);if(run||lastKill){hist.push(pose());if(hist.length>110)hist.shift()}}
 if(cine)cineStep(dt);fxStep(paused?0:cine?dt*.4:dt*.7*gameSpd);repairFxStep(paused?0:dt);spFxStep(paused?0:dt);if(!cine&&!paused&&(run||document.body.classList.contains('cine')))downStep(run?dt*.4*gameSpd:dt);
 if(run&&follow&&camFP&&followUnit&&followUnit.hp>0){
-// 頭部カメラ専用の振動: 被弾(hitAtの変化)と回避行動(actの開始)を検出してインパルスを立てる。歩行の着地インパルス(fpStep)は接地処理側で立つ
+// 頭部カメラ専用の振動: 被弾(hitAtの変化)と回避行動(actの開始)を検出してインパルスを立てる。歩行の着地バーストは接地処理側でfpBurstT=0にして発火する
 if(followUnit.hitAt!==fpHitAt){fpHitAt=followUnit.hitAt;if(fpHitAt)fpHit=1}
 const actNow=!!followUnit.act;if(actNow&&!fpWasAct)fpDodge=1;fpWasAct=actNow;
-fpStep*=Math.exp(-9*dt);fpHit*=Math.exp(-5.5*dt);fpDodge*=Math.exp(-4.5*dt);
-const amp=fpRM?.35:1,dip=fpStep*.15*amp,jA=(fpHit*.2+fpDodge*.13)*amp;
-followUnit.body.updateWorldMatrix(true,false);const hp2=followUnit.body.localToWorld(new THREE.Vector3(.06,.98,.12)),fy2=followUnit.g.rotation.y+followUnit.body.rotation.y+(followUnit.hYaw||0);
-C.position.copy(hp2);C.position.y-=dip;
-if(jA>.003){C.position.x+=(Math.random()-.5)*jA;C.position.y+=(Math.random()-.5)*jA*.8;C.position.z+=(Math.random()-.5)*jA}
-C.lookAt(hp2.x+Math.sin(fy2)*10,hp2.y-(followUnit.hPit!==undefined?Math.tan(followUnit.hPit)*10:.4)-dip*4,hp2.z+Math.cos(fy2)*10);
-const roll=(fpHit*(Math.random()-.5)*.13+fpDodge*(Math.random()-.5)*.09)*amp;if(roll)C.rotateZ(roll)}else if(run&&follow){if(camFP){camFP=false;if(followUnit)followUnit.g.visible=true;if($('cm'))$('cm').innerHTML='視点<br>追従'}let q=squads[sel];if(!q.units.some(u=>u.hp>0)){const i=squads.findIndex(q=>!q.team&&q.units.some(u=>u.hp>0));if(i>=0){sel=i;q=squads[i];refresh()}}
+fpHit*=Math.exp(-5.5*dt);fpDodge*=Math.exp(-4.5*dt);fpBurstT+=dt;
+const amp=fpRM?.35:1,jA=(fpHit*.2+fpDodge*.13)*amp;
+followUnit.body.updateWorldMatrix(true,false);const hp2=followUnit.body.localToWorld(new THREE.Vector3(.06,.98,.12)),fy2=followUnit.g.rotation.y+followUnit.body.rotation.y+(followUnit.hYaw||0),fp2=followUnit.hPit!==undefined?followUnit.hPit:.122;
+// ===== カメラ平滑化: 位置・向きをバネ減衰(臨界寄り)で目標へ寄せ、回転と移動の開始/終了に緩急を付ける。対象が替わった/大きく離れた時は現在値へスナップ =====
+if(!fpSmPos||fpSmUnit!==followUnit||fpSmPos.distanceToSquared(hp2)>2.25){fpSmPos=hp2.clone();fpSmVel=new THREE.Vector3();fpSmYaw=fy2;fpSmPit=fp2;fpSmYawV=0;fpSmPitV=0;fpSmUnit=followUnit}
+{const pk=170,pc=2*Math.sqrt(pk)*.98;fpSmVel.x+=(-pk*(fpSmPos.x-hp2.x)-pc*fpSmVel.x)*dt;fpSmVel.y+=(-pk*(fpSmPos.y-hp2.y)-pc*fpSmVel.y)*dt;fpSmVel.z+=(-pk*(fpSmPos.z-hp2.z)-pc*fpSmVel.z)*dt;fpSmPos.addScaledVector(fpSmVel,dt);
+const yk=64,yc=2*Math.sqrt(yk)*.92,dyw=turnTo(0,fy2-fpSmYaw,9);fpSmYawV+=(yk*dyw-yc*fpSmYawV)*dt;fpSmYaw+=fpSmYawV*dt;const dpk=fp2-fpSmPit;fpSmPitV+=(yk*dpk-yc*fpSmPitV)*dt;fpSmPit+=fpSmPitV*dt}
+C.position.copy(fpSmPos);
+// ===== 歩行振動バースト: 一歩の接地直後だけ、細かい揺れが数回打って約0.3秒で減衰し、次の接地まではほぼ収まる。大きな1揺れにはしない =====
+let vibX=0,vibY=0,vibZ=0,vibR=0;
+if(fpBurstT<.34){const bt=fpBurstT,env=Math.exp(-bt*13)*fpBurstA*amp,w=bt*fpBurstF*6.283+fpBurstPh;vibY+=(Math.sin(w)+.55*Math.sin(w*1.73+1.3)+.3*(Math.random()-.5))*.02*env;vibX+=Math.sin(w*.81+2.1)*.011*env;vibZ+=Math.cos(w*.67)*.011*env;vibR+=Math.sin(w*1.13+.7)*.012*env}
+// ===== ローラー走行のガタガタ振動: 歩行バーストとは別系統。走行中だけ包絡が滑らかに立ち上がり、高周波の合成波+ランダムが連続する(悪路を走る車の質感)。止まれば包絡ごと収まる =====
+{const spd=followUnit.v?followUnit.v.length():0,rollTgt=(!paused&&!followUnit.act)?clamp(followUnit.roll||0,0,1)*clamp(spd/3.5,0,1):0;fpRollAmt+=(rollTgt-fpRollAmt)*Math.min(1,dt*(rollTgt>fpRollAmt?5:3));if(fpRollAmt>.003){fpRollT+=dt;const ra=fpRollAmt*amp;vibY+=(Math.sin(fpRollT*147.6)+.62*Math.sin(fpRollT*211.3+1.7)+.38*Math.sin(fpRollT*83.9+.6)+(Math.random()-.5)*.9)*.013*ra;vibX+=(Math.sin(fpRollT*173.2+2.1)+(Math.random()-.5)*.8)*.008*ra;vibZ+=(Math.sin(fpRollT*191.7+.4)+(Math.random()-.5)*.8)*.008*ra;vibR+=(Math.sin(fpRollT*229.1+1.2)+(Math.random()-.5)*.7)*.014*ra}}
+if(jA>.003){vibX+=(Math.random()-.5)*jA;vibY+=(Math.random()-.5)*jA*.8;vibZ+=(Math.random()-.5)*jA}
+C.position.x+=vibX;C.position.y+=vibY;C.position.z+=vibZ;
+C.lookAt(fpSmPos.x+Math.sin(fpSmYaw)*10,fpSmPos.y-Math.tan(fpSmPit)*10,fpSmPos.z+Math.cos(fpSmYaw)*10);
+const roll=(fpHit*(Math.random()-.5)*.13+fpDodge*(Math.random()-.5)*.09)*amp+vibR;if(roll)C.rotateZ(roll)}else if(run&&follow){if(camFP){camFP=false;if(followUnit)followUnit.g.visible=true;if($('cm'))$('cm').innerHTML='視点<br>追従'}let q=squads[sel];if(!q.units.some(u=>u.hp>0)){const i=squads.findIndex(q=>!q.team&&q.units.some(u=>u.hp>0));if(i>=0){sel=i;q=squads[i];refresh()}}
 const a=followUnit&&followUnit.hp>0?[followUnit]:q.units.filter(u=>u.hp>0);if(a.length){const c=new THREE.Vector3();a.forEach(u=>c.add(u.g.position));c.divideScalar(a.length).setY(1);look.lerp(c,Math.min(1,dt*3));if(!paused&&!cine&&performance.now()-lastOp>3000){let vx=0,vz=0;a.forEach(u=>{vx+=u.v.x;vz+=u.v.z});vx/=a.length;vz/=a.length;if(vx*vx+vz*vz>.36)yaw=turnTo(yaw,Math.atan2(-vx,-vz),dt*.45)}cam()}}loopSound();if(run)drawHud(dt);sunStep();smokeStep(paused?0:dt);lockStep();rings();
 const wf=(run&&follow&&camFP&&hq)?75:50;if(C.fov!==wf){C.fov=wf;C.updateProjectionMatrix()}
 const fpOn=!!(run&&follow&&camFP&&followUnit&&followUnit.hp>0);document.body.classList.toggle('fp',fpOn);const wantPR=(qLv===0?.6:Math.min(devicePixelRatio||1,1.5))*(fpOn?.72:1);if(Math.abs(wantPR-curPR)>.01){curPR=wantPR;R.setPixelRatio(wantPR);R.setSize(innerWidth,innerHeight);center()}if(shake>.01){const o=C.position.clone();C.position.x+=(Math.random()-.5)*shake*1.4;C.position.y+=(Math.random()-.5)*shake*1.4;post();C.position.copy(o);shake*=Math.exp(-7*dt)}else post();fpHudStep();
