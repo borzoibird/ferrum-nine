@@ -2,13 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<link rel="apple-touch-icon" href="icon.png">
-<link rel="icon" type="image/png" href="icon.png">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="FERRUM NINE">
-<meta name="theme-color" content="#12241a">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<link rel="apple-touch-icon" href="icon.png"><link rel="icon" type="image/png" href="icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="FERRUM NINE"><meta name="theme-color" content="#12241a"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>鉄庭戦線</title>
 <meta name="claude:search" content="3機編成の小隊3つを編成して指揮するリアルタイム戦術ロボットゲーム。経路を指示して戦い、機体は戦いから学習してステージごとに成長する。">
 <style>
@@ -786,6 +780,7 @@ if(kind==='behemoth'){box(6,1.6,9,hull,0,1.9,0,core);box(5,.8,7,sub,0,3,-.3,core
 tur.position.set(0,3.4,.3);box(3.4,1.5,3.6,hull,0,.7,0,tur);box(1.8,.7,1.6,sub,0,1.8,-.4,tur);for(const d of [-.6,.6]){box(.55,.55,5.5,dark,d,.7,4,tur);box(.8,.8,.7,steel,d,.7,6.6,tur)}box(1.4,.3,.1,eye,0,1.9,.45,tur);muz.position.set(0,.7,7)}
 else{const H=5.4,olive=L(0x4b4f3a),ggreen=L(0x59614f),gun=L(0x3b4043),amber=B(0xff9a1e);
 const frust=(rt,rb,h,m,x,y,z,pp)=>{const q=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,4),m);q.position.set(x,y,z);q.rotation.y=Math.PI/4;pp.add(q);return q};
+const cyl=(r,len,mt,x,y,z,pp,ax)=>{const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,8),mt);o.position.set(x,y,z);if(ax)o.rotation[ax]=Math.PI/2;pp.add(o);return o};
 const disc=(r,len,m,x,y,z,pp)=>cyl(r,len,m,x,y,z,pp,'z');
 for(const d of [-1,1]){const lg=new THREE.Group(),hv=d>0;lg.position.set(d*1.9,H,0);g.add(lg);
 disc(.58,1.15,dark,d*.15,-.05,0,lg);box(1.15,1,1.9,gun,d*.15,-.15,.1,lg);
@@ -1078,6 +1073,7 @@ const meets=(d,n)=>Object.entries(UQ[n][1]).every(([k,v])=>lv(d[k])>=v),has=(u,n
 const MTS=['kill','kill','defend','kill','boss','escort','kill','time','defend','boss','kill','escort','time','kill','boss','defend','escort','time','kill','boss'],mtype=n=>n<=20?(MTS[n-1]||'kill'):['kill','defend','escort','time','boss'][(n-21)%5];
 const huge=()=>data.stage===10||data.stage===20||data.stage===40,SQ=()=>huge()?(data.stage===20||data.stage===40?1:2):data.stage<=20?Math.min(5,3+((data.stage-2)/5|0)):Math.min(5,3+(((data.stage-20)-1)>>1));
 const MN={kill:['殲滅戦','敵BTを全機撃破せよ。'],defend:['拠点防衛','自軍後方の通信拠点を守り抜け。耐え切るか敵を全滅させれば勝利。'],boss:['エース討伐','敵エースBTを含む部隊を全滅させよ。'],escort:['車両護衛','補給車両を敵陣の奥まで護衛せよ。味方が近くにいないと車両は止まる。'],time:['時間制限','敵の増援が来る前に、制限時間内で敵BTを全機撃破せよ。']};
+const MNT=s=>(s===20||s===40)?['決戦','暴走試作機「テュポーン」を撃破せよ。']:MN[mtype(s)];
 const ACE=['黒鴉（クロガラス）','鉄仮面のヴォルフ','紅蓮のイグニス'],ACECOL={'黒鴉（クロガラス）':0x17181c,'鉄仮面のヴォルフ':0x62666b,'紅蓮のイグニス':0xb01e24};
 // [話者番号(-1は司令部), セリフ]
 // 話者: 0アキヤマ 1ミレイ 2ゴトウ 3サクマ 4レンジ 5ノエル 6ハヤセ 7クロエ 8ドウジマ -1通信
@@ -1118,7 +1114,7 @@ if(mode==='boss'&&data.stage!==20&&data.stage!==40){const u=units.filter(u=>u.q.
 {const q=u.q;let x=0,i=0;do{x=Math.random()*40-20}while(++i<100&&blocked({x,z:-39*ZF()}));const dx=x-u.g.position.x,dz=-39*ZF()-u.g.position.z;q.units.forEach(e=>{e.g.position.x+=dx;e.g.position.z+=dz});q.goal.set(x,0,-39*ZF())}u.boss=ACE[(data.stage/3-1|0)%3];const ac=ACECOL[u.boss];if(ac!=null&&u.hull){u.hull.color.setHex(ac);u.sub.color.setHex(new THREE.Color(ac).multiplyScalar(.55).getHex())}const bf2=data.stage===10||data.stage===30||data.stage===35?.9:data.stage===40?1.08:1;u.hp=u.max*=3.2*bf2;u.dmg*=1.35*bf2;u.eva+=.12;u.g.scale.setScalar(1.35);const r=new THREE.Mesh(new THREE.TorusGeometry(1.7,.09,6,32),B(0xffc23d));r.rotation.x=Math.PI/2;r.position.y=.2;u.g.add(r);const b=banner('敵エース '+u.boss);setTimeout(()=>b.remove(),2600)}}
 function missionStep(dt){if(btbFight){mt+=dt;const leftB=units.filter(u=>u.q.team&&u.hp>0).length,mineB=units.filter(u=>!u.q.team&&u.hp>0);$('top').textContent=noteT>0?note:'BTB ランク'+BTBR[btbFight.rank].n+'｜1vs1　敵残存 '+leftB+'機';if(!mineB.length)finish(false);else if(!leftB)finish(true);return}mt+=dt;const TLIM=data.stage===18?156:data.stage>20&&data.stage<=40&&(data.stage-21)%5===3?162.5:130;const left=units.filter(u=>u.q.team&&u.hp>0).length,mine=units.filter(u=>!u.q.team&&u.hp>0);
 if(mode==='escort'&&mine.some(u=>flat(u.g.position,obj.g.position)<15)){const p=obj.g.position,t=obj.path[0];if(t){const dx=t.x-p.x,dz=t.z-p.z,l=Math.hypot(dx,dz);if(l<.5)obj.path.shift();else{p.x+=dx/l*1.25*dt;p.z+=dz/l*1.25*dt;obj.g.rotation.y=Math.atan2(-dx,-dz)}}p.y=hgt(p.x,p.z)}
-const info=mode==='defend'?'防衛 残り'+Math.ceil(Math.max(0,60-mt)/.4)+'秒　拠点'+Math.ceil(obj.hp):mode==='escort'?'護衛 あと'+Math.ceil(Math.max(0,obj.g.position.z+34*ZF()))+'m　車両'+Math.ceil(obj.hp):mode==='time'?'残り'+Math.ceil(Math.max(0,TLIM-mt)/.4)+'秒　敵'+left+'機':MN[mode][0]+'　敵残存 '+left+'機'+(gim?(gim.lines&&gim.lines.length>1?(gim.lines.every(L=>L.done)?'　扉・橋は開通':'　扉・橋の一部が閉鎖中：制御盤へ部隊を進めよ'):(gim.done?(gim.type==='bridge'?'　橋は下りた':'　扉は開いた'):(gim.type==='bridge'?'　橋はまだ上：制御盤へ部隊を進めよ':'　扉は閉鎖中：制御盤へ部隊を進めよ'))):'');
+const info=mode==='defend'?'防衛 残り'+Math.ceil(Math.max(0,60-mt)/.4)+'秒　拠点'+Math.ceil(obj.hp):mode==='escort'?'護衛 あと'+Math.ceil(Math.max(0,obj.g.position.z+34*ZF()))+'m　車両'+Math.ceil(obj.hp):mode==='time'?'残り'+Math.ceil(Math.max(0,TLIM-mt)/.4)+'秒　敵'+left+'機':MNT(data.stage)[0]+'　敵残存 '+left+'機'+(gim?(gim.lines&&gim.lines.length>1?(gim.lines.every(L=>L.done)?'　扉・橋は開通':'　扉・橋の一部が閉鎖中：制御盤へ部隊を進めよ'):(gim.done?(gim.type==='bridge'?'　橋は下りた':'　扉は開いた'):(gim.type==='bridge'?'　橋はまだ上：制御盤へ部隊を進めよ':'　扉は閉鎖中：制御盤へ部隊を進めよ'))):'');
 $('top').textContent=noteT>0?note:'S'+data.stage+' '+theme+'｜'+info;
 const win=!left||(mode==='defend'&&mt>=60)||(mode==='escort'&&obj.g.position.z<=-34*ZF()),lose=!mine.length||(obj&&obj.hp<=0)||(mode==='time'&&mt>=TLIM);
 if(lose)finish(false);else if(win){if(left)lastKill=null;finish(true)}}
@@ -1309,7 +1305,7 @@ function title(){try{const qp=+localStorage.getItem('f9-qrpend')||0;if(qp&&Date.
 const m=screen();m.classList&&m.classList.add('title');const logo=el('div',LOGO,'logo');logo.style.marginTop='auto';el('div',FACES.map((f,i)=>'<img src="'+f+'" alt="" style="border-color:'+COL[i/3|0]+';animation-delay:'+i*.07+'s">').join(''),'crew');btn(m,'はじめから',()=>{audio();const has=data.stage>1||(data.btb||0)>0||data.squads.flat().some(d=>(d.a||0)+(d.e||0)+(d.g||0)+(d.m||0)>0);has?newGameAsk():beginNew()},'big tbtn start');btn(m,'つづきから',()=>{audio();continueMenu()},'big tbtn');btn(m,'マニュアル',()=>{audio();manual()},'big tbtn');m.lastChild.style.marginBottom='auto';onTitle=true;onMenu=false;bgmSync()}
 function brief(){onTitle=false;bgmSync();divRoll={stage:data.stage,idx:Math.random()*3|0};const m=screen(),n=(data.stage-1)%6,h=el('b','作戦説明　第'+data.stage+'次作戦');h.style.marginTop='auto';
 el('div',phaseName()+'　第'+phaseLocal()+'話<br>戦域：'+THEMES[n]+'<br>敵戦力：'+army()[0]+'部隊 '+SQ()+'小隊'+(huge()?'<br>超大型兵器の反応あり':data.stage>1?'<br>中型兵器の反応あり':'')+'');
-if(data.stage<=20)el('b','「'+CH[data.stage-1][0]+'」');el('div','作戦：'+MN[mtype(data.stage)][0]+'<br>'+MN[mtype(data.stage)][1]);
+if(data.stage<=20)el('b','「'+CH[data.stage-1][0]+'」');el('div','作戦：'+MNT(data.stage)[0]+'<br>'+MNT(data.stage)[1]);
 {const gk=gimKind(data.stage);if(gk)el('div',gk==='bridge'?'戦域中央の橋は上がったまま。黄色い制御盤まで部隊を進めると橋が下りる。':'戦域中央の扉は閉じたまま。黄色い制御盤まで部隊を進めると扉が開く。')}
 {if(gimSpecs(data.stage).length>1)el('div','この戦域は扉/橋が2ラインある。二重のギミックを順に開いて進め。制御盤は各ラインの両側にある。');if(layoutOf(data.stage).div)el('div','今回は扉分断展開：第'+(layoutOf(data.stage).iso+1)+'小隊は扉の向こう側から作戦開始。制御盤は扉の両側にあるので、どちら側からでも開けられる。')}
 el('div',['岩場と丘が射線を遮る。高所を押さえて前進せよ。','建物の陰に敵が潜む。路地を使って側面を突け。','大型タンクが視界を塞ぐ。小隊を離しすぎるな。','地下基地は壁で区切られた迷路だ。通路の角に潜む敵に注意せよ。','密林は視界が悪い。茂みに潜めば敵の目を逃れられるが、足は遅くなる。','山岳地帯は戦域そのものが広い。高低差も激しい。崖の細道と高所を押さえよ。'][n]);
