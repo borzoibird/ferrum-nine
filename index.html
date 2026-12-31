@@ -274,7 +274,7 @@ const out=g.toNonIndexed();out.computeVertexNormals();return bevCache[key]=out}
 function bake(group){const by=new Map();for(const c of [...group.children]){if(!c.isMesh||c.children.length||c.material.transparent)continue;c.updateMatrix();const g=c.geometry.index?c.geometry.toNonIndexed():c.geometry.clone();g.applyMatrix4(c.matrix);const key=c.material.type+c.material.color.getHex();if(!by.has(key))by.set(key,{m:c.material,l:[]});by.get(key).l.push(g);group.remove(c)}
 for(const {m,l} of by.values()){const out=new THREE.BufferGeometry();for(const [n,size] of [['position',3],['normal',3],['uv',2]]){const a=new Float32Array(l.reduce((t,g)=>t+g.attributes[n].array.length,0));let o=0;for(const g of l){a.set(g.attributes[n].array,o);o+=g.attributes[n].array.length}out.setAttribute(n,new THREE.BufferAttribute(a,size))}out.userData.merged=true;const mesh=new THREE.Mesh(out,m);mesh.castShadow=mesh.receiveShadow=true;group.add(mesh)}}
 function box(w,h,d,m,x,y,z,p){const o=new THREE.Mesh(m.color.getHex()===0x25292c?new THREE.BoxGeometry(w,h,d):bev(w,h,d),m);o.position.set(x,y,z);(p||S).add(o);return o}
-let ground,world,woods=[],hills=[],rocks=[],theme='',slowZones=[],gim=null,BX=29,BZ=44,mmS=1.4,mmW=true;
+let ground,world,woods=[],hills=[],rocks=[],theme='',slowZones=[],gim=null,BX=29,BZ=44,mmS=1.4,mmW=true,mmC=0,mmN=1;
 const ZF=()=>(BZ+1)/45;
 const hgt=(x,z)=>bars.reduce((k,b)=>Math.min(k,Math.max(0,Math.min(1,(Math.abs(z-b[0])-3)/4))),1)*Math.max(0,...hills.map(([a,b,r,h])=>h*Math.max(0,Math.min(1,(r-Math.hypot(x-a,z-b))/(r*.45)))));
 const inWood=p=>slowZones.some(z=>z.kind==='bush'&&Math.hypot(p.x-z.x,p.z-z.z)<z.r);
@@ -571,6 +571,7 @@ function btn(parent,html,fn,cls){const b=document.createElement('button');b.inne
 function el(tag,html,cls){const d=document.createElement(tag);d.innerHTML=html;if(cls)d.className=cls;$('msg').appendChild(d);return d}
 function menu(result){run=false;onTitle=false;onMenu=true;onBattle=false;bgmSync();const m=$('msg');document.body.classList.remove('battle');center();$('msg').classList&&$('msg').classList.remove('title');$('radio').innerHTML='';if($('pz'))$('pz').style.display='none';if($('spd'))$('spd').style.display='none';m.innerHTML='';m.style.display='flex';
 el('b','部隊編成　ステージ'+data.stage);if(result)el('div',result);
+const foot=el('div','','row foot');btn(foot,'作戦指示へ ▶',start,'big').style.flex='none';
 el('div','BTをタップして兵種と装備を設定');
 const cols=el('div','','cols');
 data.squads.forEach((q,i)=>{const col=document.createElement('div');col.className='col';cols.appendChild(col);const add=c=>{const d=document.createElement('div');d.className=c;col.appendChild(d);return d};
@@ -578,7 +579,7 @@ data.squads.forEach((q,i)=>{const col=document.createElement('div');col.classNam
 const row=add('row units');
 q.forEach((u,j)=>btn(row,pic(i*3+j,56,COL[i])+'<span>'+NAMES[i*3+j]+'<small>'+TY[u.t].n+'・'+EQ[u.q||0].n+' ▶</small></span>'+(charFresh(i*3+j)?DOT:''),()=>detail(i,j,result),'unit'+(data.lead[i]===j?' lead':'')))});
 el('small','突撃：近距離で頑丈／支援：長射程、移動中は撃てない／偵察：速く回避が得意。重砲は高威力、機関銃は連射、盾は防御、推進器は速度と回避。BTの経由地は地図タップで3か所まで。1本指で回転、2本指で拡大と移動。茂みの中では被ダメージ半減。沼・茂み・瓦礫では足を取られて移動が遅くなる（偵察機は沼・瓦礫でも遅くならない）。高所からは威力が上がり、岩や建物は射線を遮る。');
-const foot=el('div','','row foot');btn(foot,'作戦指示へ ▶',start,'big').style.flex='none';fit()}
+fit()}
 // 学習レベルと固有スキルを含めた最終値
 function stats(d,name){const T=spec(d),u=(n)=>meets(d,name)&&name===n;return{耐久:Math.round(T.hp),射撃:+(T.dmg*(1+.05*lv(d.a))*(lv(d.a)>=25?1.2:1)*(lv(d.a)>=30?1.25:1)).toFixed(1),格闘:Math.round(T.mel*(1+.05*lv(d.m))*MW[d.w2||0].dmg*(lv(d.m)>=6?1.3:1)*(lv(d.m)>=15?1.25:1)*(lv(d.m)>=25?1.4:1)*(lv(d.m)>=30?1.3:1)*(u('アキヤマ')?1.8:1)),射程:T.range,射速:+(10/T.cd).toFixed(1),格速:+(10/((1.4+MW[d.w2||0].w*.6)*CM[T.b])).toFixed(1),速度:+(T.sp*(u('ハヤセ')?1.25:1)*(lv(d.e)>=25?1.2:1)*(lv(d.e)>=30?1.15:1)).toFixed(1),回避:Math.round(Math.min(.6,T.eva+.025*lv(d.e)+(u('ハヤセ')?.12:0)+(lv(d.e)>=15?.08:0)+(lv(d.e)>=30?.08:0))*100),防御:Math.round(Math.min(.6,T.grd+.03*lv(d.g))*100)}}
 function statTable(now,next){return'<div class="stats">'+Object.keys(now).map(k=>{const v=(next||now)[k],df=v-now[k];return'<span><em>'+k+'</em><b>'+v+(k==='回避'||k==='防御'?'%':'')+(df?' <i class="'+(df>0?'up':'dn')+'">'+(df>0?'▲':'▼')+'</i>':'')+'</b></span>'}).join('')+'</div>'}
@@ -802,7 +803,7 @@ setupMission();units.forEach(u=>{const p=u.g.position;fix(p);fix(p);p.y=hgt(p.x,
 {const q1=squads.find(q=>!q.team);if(q1&&q1.units.length){let cx=0,cz=0;q1.units.forEach(u=>{cx+=u.g.position.x;cz+=u.g.position.z});look.set(Math.max(-BX-1,Math.min(BX+1,cx/q1.units.length)),0,Math.max(-BZ-1,Math.min(BZ+1,cz/q1.units.length)));cam()}}
 before=units.filter(u=>!u.q.team).map(u=>({...u.d}));hud();$('msg').style.display='none';run=true;paused=true;$('pz').style.display='none';$('plan').style.display='block';$('top').textContent='作戦指示：小隊を選び、地図をタップして経路を指定'+(gim?'｜黄色の制御盤に部隊を近づけて操作すると'+(gim.type==='bridge'?'橋が下りる':'扉が開く'):'');plan()}
 const ray=new THREE.Raycaster(),pts=new Map(),cv=R.domElement,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-let moved=0,multi=false;
+let moved=0,multi=false;const tIds=new Set();
 function pDown(id,x,y){if(!pts.size){moved=0;multi=false}else multi=true;pts.set(id,{x,y,sx:x,sy:y})}
 function pMove(id,x,y){const p=pts.get(id);if(!p)return;lastOp=performance.now();const dx=x-p.x,dy=y-p.y;moved+=Math.abs(dx)+Math.abs(dy);
 if(pts.size===1){if(!multi){yaw-=dx*.008;pitch=clamp(pitch+dy*.006,.3,1.5)}}
@@ -814,14 +815,18 @@ const pHist=[];
 function pMark(id,st){const now=performance.now();let m=pHist.find(m=>m.id===id);if(st==='down'||!m){const p=pts.get(id);if(!m){m={id,sx:p?p.sx:0,sy:p?p.sy:0,st,t:now};pHist.push(m)}else if(p){m.sx=p.sx;m.sy=p.sy}}
 if(m){m.st=st;m.t=now}
 for(let i=pHist.length-1;i>=0;i--)if(pHist[i]!==m&&now-pHist[i].t>1500)pHist.splice(i,1)}
-cv.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'){try{cv.setPointerCapture(e.pointerId)}catch(_){}}pDown(e.pointerId,e.clientX,e.clientY);pMark(e.pointerId,'down')});
+cv.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')tIds.add(e.pointerId);else{try{cv.setPointerCapture(e.pointerId)}catch(_){}}pDown(e.pointerId,e.clientX,e.clientY);pMark(e.pointerId,'down')});
 cv.addEventListener('pointermove',e=>pMove(e.pointerId,e.clientX,e.clientY));
-cv.addEventListener('pointercancel',e=>{pMark(e.pointerId,'cancel');pts.delete(e.pointerId)});
-function pUp(id,x,y){lastOp=performance.now();pts.delete(id);if(!run||multi||moved>10)return;C.updateMatrixWorld();ray.setFromCamera({x:x/innerWidth*2-1,y:1-y/innerHeight*2},C);
+cv.addEventListener('pointercancel',e=>{pMark(e.pointerId,'cancel');tIds.delete(e.pointerId);pts.delete(e.pointerId)});
+function pUp(id,x,y){lastOp=performance.now();tIds.delete(id);pts.delete(id);if(!run||multi||moved>10)return;C.updateMatrixWorld();ray.setFromCamera({x:x/innerWidth*2-1,y:1-y/innerHeight*2},C);
 const h=ray.intersectObject(ground)[0];if(!h)return;const q=squads[sel];
 if(aiming){const t=units.filter(u=>u.q.team&&u.hp>0&&flat(u.g.position,h.point)<12).sort((a,b)=>flat(a.g.position,h.point)-flat(b.g.position,h.point))[0];aiming=false;if(!t)uiSnd('ui_ng',.55);note=t?'目標を指定した':'敵が見つからない';noteT=1.5;$('top').textContent=note;if(t){q.focus=t;const u=q.units.find(u=>u.hp>0);if(u)say(u,'attack',true)}return}if(blocked(h.point)){uiSnd('ui_ng',.55);note='そこへは進入できない';noteT=1.5;$('top').textContent=note;return}if(q.path.length>=3){uiSnd('ui_ng',.55);note='ルートは3か所まで';noteT=1;return}
 uiSnd('ui_wp',.55);q.path.push(new THREE.Vector3(clamp(h.point.x,-BX+2,BX-2),0,clamp(h.point.z,-BZ+2,BZ-2)));if(q.path.length===1)q.goal.copy(q.path[0]);draw(q)}
 cv.addEventListener('pointerup',e=>{pMark(e.pointerId,'up');pUp(e.pointerId,e.clientX,e.clientY)});
+// 取りこぼし対策: canvas外(HUDボタン上など)で離された/キャンセルされたポインタもwindow側で拾って状態を残さない
+addEventListener('pointerup',e=>{if(pts.has(e.pointerId)){pMark(e.pointerId,'up');pUp(e.pointerId,e.clientX,e.clientY)}});
+addEventListener('pointercancel',e=>{if(pts.has(e.pointerId)){pMark(e.pointerId,'cancel');tIds.delete(e.pointerId);pts.delete(e.pointerId)}});
+cv.addEventListener('lostpointercapture',e=>{tIds.delete(e.pointerId);pts.delete(e.pointerId)});
 // タッチフォールバック: iOS等でPointer Eventsが届かない/ドラッグがジェスチャに横取りされてpointercancelになる環境でも、
 // touchイベントから同じ操作(1本指ドラッグ回転・2本指パン/ズーム・タップで経路指示)を効かせる。Pointer Eventsが
 // 生きている間はそちらが処理済みなので、開始位置が一致するポインタが登録中/完了済みのタッチは二重処理しない。
@@ -829,9 +834,12 @@ const tPend=new Map();
 const tHandled=pd=>pHist.some(m=>m.st==='up'&&performance.now()-m.t<1500&&Math.abs(m.sx-pd.sx)<8&&Math.abs(m.sy-pd.sy)<8);
 cv.addEventListener('touchstart',e=>{e.preventDefault();for(const t of e.changedTouches)tPend.set(t.identifier,{sx:t.clientX,sy:t.clientY})},{passive:false});
 cv.addEventListener('touchmove',e=>{e.preventDefault();for(const t of e.changedTouches){const pd=tPend.get(t.identifier);if(!pd)continue;const id='t'+t.identifier;if(!pts.has(id)){if([...pts.values()].some(p=>Math.abs(p.sx-pd.sx)<8&&Math.abs(p.sy-pd.sy)<8))continue;pDown(id,pd.sx,pd.sy)}pMove(id,t.clientX,t.clientY)}},{passive:false});
-function tEnd(e){for(const t of e.changedTouches){const pd=tPend.get(t.identifier);tPend.delete(t.identifier);if(!pd)continue;const id='t'+t.identifier;if(e.type==='touchend'){if(pts.has(id))pUp(id,t.clientX,t.clientY);else if(!tHandled(pd)&&Math.hypot(t.clientX-pd.sx,t.clientY-pd.sy)<=10){pDown(id,pd.sx,pd.sy);pUp(id,t.clientX,t.clientY)}}else pts.delete(id)}}
+function tEnd(e){for(const t of e.changedTouches){const pd=tPend.get(t.identifier);tPend.delete(t.identifier);if(!pd)continue;const id='t'+t.identifier;if(e.type==='touchend'){if(pts.has(id))pUp(id,t.clientX,t.clientY);else if(!tHandled(pd)&&Math.hypot(t.clientX-pd.sx,t.clientY-pd.sy)<=10){pDown(id,pd.sx,pd.sy);pUp(id,t.clientX,t.clientY)}}else pts.delete(id)}if(!e.touches.length){for(const id of[...pts.keys()])if(typeof id==='string'||tIds.has(id))pts.delete(id);tIds.clear();if(!pts.size){moved=0;multi=false}}}
 cv.addEventListener('touchend',e=>{e.preventDefault();tEnd(e)},{passive:false});
 cv.addEventListener('touchcancel',tEnd);
+// 幽霊タッチ対策: 着信・通知・ホーム操作などの割り込みで終了通知を取りこぼしても、指の状態が残り続けないよう全リセットする
+function pReset(){pts.clear();tPend.clear();tIds.clear();moved=0;multi=false}
+addEventListener('blur',pReset);addEventListener('pagehide',pReset);document.addEventListener('visibilitychange',()=>{if(document.hidden)pReset()});
 const turnTo=(a,b,max)=>a+clamp(Math.atan2(Math.sin(b-a),Math.cos(b-a)),-max,max);
 function dodge(u,from){if(u.act||u.veh)return;const p=u.g.position,a=Math.atan2(p.x-from.x,p.z-from.z)+(sk(u,'e')>=10?(Math.random()<.5?2:-2):[0,Math.PI/2,-Math.PI/2,Math.PI][Math.random()*4|0]);u.act={t:0,dir:new THREE.Vector3(Math.sin(a),0,Math.cos(a)),land:false}}
 // 土煙(使い回しの小さなプール)
@@ -1455,8 +1463,9 @@ function drawHud(dt){if((hudT-=dt)>0)return;hudT=.12;const now=performance.now()
 for(const r of rows){const u=r.u,h=Math.max(0,u.hp/u.max),hit=now-u.hitAt<350,face=(hit||h<.4?HURT:FACES)[r.n];if(r.img.src!==face)r.img.src=face;
 const st=u.hp<=0?'大破':u.mel?'近接':u.chgT>0?'突撃':u.burst>0?'連射':u.fled&&h<.35?'退避':u.T.b===3&&u.healing?'修理':u.q.foes.length?'交戦':u.v.length()>.3?'移動':'待機';
 r.name.textContent=u.name+' '+st;r.fill.style.width=h*100+'%';r.fill.style.background=h<.35?'#ff5040':h<.65?'#ffb347':'#7dff9b';r.e.className='pl'+(hit?' hit':'')+(u.hp<=0?' dead':'');if(r.cmk)r.cmk.style.display=followUnit===u&&follow&&u.hp>0?'inline-flex':'none'}
+// ミニマップ座標は向き共通の回転変換に統一(マップ上=初期カメラ正面/マップ右=同右手)。旧wide分岐は片軸だけ反転した鏡像で、カメラの方位・ドラッグ回転方向と食い違っていた
 const c=$('map'),x=c.getContext('2d'),wide=innerWidth>innerHeight;c.width=wide?126:84;c.height=wide?84:126;
-const ms=wide?Math.min(126/(2*(BZ+1)),84/(2*(BX+1))):Math.min(84/(2*(BX+1)),126/(2*(BZ+1)));mmS=ms;mmW=wide;const at=v=>wide?[((BZ+1)-v.z)*ms,((BX+1)-v.x)*ms]:[(v.x+BX+1)*ms,(v.z+BZ+1)*ms],dot=(v,color,r)=>{const [a,b]=at(v);x.fillStyle=color;x.fillRect(a-r,b-r,r*2,r*2)};
+const ms=wide?Math.min(126/(2*(BZ+1)),84/(2*(BX+1))):Math.min(84/(2*(BX+1)),126/(2*(BZ+1)));mmS=ms;mmW=wide;const th=wide?Math.PI/2:0,co=Math.cos(th),si=Math.sin(th);mmC=co;mmN=si;const at=v=>[((v.x*co-v.z*si)+(wide?BZ+1:BX+1))*ms,((v.x*si+v.z*co)+(wide?BX+1:BZ+1))*ms],dot=(v,color,r)=>{const [a,b]=at(v);x.fillStyle=color;x.fillRect(a-r,b-r,r*2,r*2)};
 x.fillStyle='#07100bcc';x.fillRect(0,0,c.width,c.height);WALLS.forEach(o=>dot(o,'#66705a',o.r*1.2));x.globalAlpha=.38;for(const z of slowZones){const[a,b]=at(z);x.fillStyle=z.kind==='swamp'?'#3fae8a':z.kind==='bush'?'#58d65a':'#b0a58e';x.beginPath();x.arc(a,b,Math.max(3,z.r*1.4),0,7);x.fill()}x.globalAlpha=1;if(gim){const[a,b]=at(gim.sw);x.fillStyle=gim.done?'#7dff9b':'#ffe14d';x.fillRect(a-3,b-3,6,6);if(!gim.done){const[c,d]=at(gim);x.strokeStyle='#ffe14d';x.strokeRect(c-5,d-5,10,10)}}
 squads.forEach(q=>{if(!q.team&&q.path.length){x.strokeStyle=COL[q.n];x.beginPath();const u=q.units.find(u=>u.hp>0);if(u)x.moveTo(...at(u.g.position));q.path.forEach(v=>x.lineTo(...at(v)));x.stroke()}});
 units.forEach(u=>u.hp>0&&dot(u.g.position,u.q.team?'#ff5040':COL[u.q.n],2.5));x.strokeStyle='#fff';const [a,b]=at(look);x.strokeRect(a-9,b-9,18,18)}
@@ -1558,7 +1567,7 @@ const wf=(run&&follow&&camFP&&hq)?75:50;if(C.fov!==wf){C.fov=wf;C.updateProjecti
 const fpOn=!!(run&&follow&&camFP&&followUnit&&followUnit.hp>0);document.body.classList.toggle('fp',fpOn);const wantPR=(qLv===0?.6:Math.min(devicePixelRatio||1,1.5))*(fpOn?.72:1);if(Math.abs(wantPR-curPR)>.01){curPR=wantPR;R.setPixelRatio(wantPR);R.setSize(innerWidth,innerHeight);center()}if(shake>.01){const o=C.position.clone();C.position.x+=(Math.random()-.5)*shake*1.4;C.position.y+=(Math.random()-.5)*shake*1.4;post();C.position.copy(o);shake*=Math.exp(-7*dt)}else post();fpHudStep();
 if(hq&&run&&!paused&&!window.noauto){frames++;if(dt>.045)slow++;if(frames>180){if(slow>120){qLv=1;hq=false;gqText()}frames=slow=0}}}
 let mapT=0;
-function mapTap(cx,cy){const r=$('map').getBoundingClientRect(),a=(cx-r.left)/mmS,b=(cy-r.top)/mmS,wide=mmW;if(followUnit)followUnit.g.visible=true;followUnit=null;camFP=false;follow=false;$('cm').innerHTML='視点<br>自由';look.set(wide?(BX+1)-b:a-(BX+1),0,wide?(BZ+1)-a:b-(BZ+1));dist=Math.min(dist,32);cam();hudT=0}
+function mapTap(cx,cy){const r=$('map').getBoundingClientRect(),a=(cx-r.left)/mmS,b=(cy-r.top)/mmS,wide=mmW,u=a-(wide?BZ+1:BX+1),w=b-(wide?BX+1:BZ+1);if(followUnit)followUnit.g.visible=true;followUnit=null;camFP=false;follow=false;$('cm').innerHTML='視点<br>自由';look.set(u*mmC+w*mmN,0,w*mmC-u*mmN);dist=Math.min(dist,32);cam();hudT=0}
 $('map').addEventListener('pointerdown',e=>{const now=performance.now();if(now-mapT<600)return;mapT=now;mapTap(e.clientX,e.clientY)});
 $('map').addEventListener('touchstart',e=>{e.preventDefault();const now=performance.now();if(now-mapT<600)return;mapT=now;const t=e.changedTouches[0];if(t)mapTap(t.clientX,t.clientY)},{passive:false});
 $('pl').onclick=()=>{const q=squads[sel];q.pol=(q.pol+1)%3;if(!btbFight){data.pol[sel]=q.pol;save()}plan()};
