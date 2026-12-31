@@ -444,12 +444,17 @@ function killSign(u){document.querySelectorAll('.kill').forEach(e=>e.remove());c
 function downSign(u){const d=document.createElement('div');d.className='kill down';d.innerHTML=pic(NAMES.indexOf(u.name),40,'#ff4030',HURT)+'<span>'+u.name+'機 大破</span>';document.body.appendChild(d);setTimeout(()=>d.remove(),1800)}
 // 分断配置の孤立小隊は、扉/橋が開くまで敵と互いに索敵・接近しない(詰み防止と分断の意味付け)
 const isoActive=()=>!!(isoSquad&&gim&&gim.lines&&!gim.lines.every(L=>L.done));
-function los(a,b){// 閉じている扉/橋のラインは帯全体が射線を遮る。円判定のサンプリングだけだと斜めの射線がすり抜けるため、ライン横断そのものを塞ぐ
+function los(a,b,ign){// 閉じている扉/橋のラインは帯全体が射線を遮る。円判定のサンプリングだけだと斜めの射線がすり抜けるため、ライン横断そのものを塞ぐ
+// ign: 目標自身の足元にある障害物(防衛拠点の土台など)を遮蔽として数えないための除外位置。それ以外の遮蔽ルールは射線判定と同一
 if(gim)for(const L of gim.lines||[gim]){if(!L.done&&(a.z-L.z)*(b.z-L.z)<0)return false}
 for(let i=1;i<12;i++){const k=i/12,x=a.x+(b.x-a.x)*k,z=a.z+(b.z-a.z)*k,y=a.y+1.6+(b.y-a.y)*k;
-if(y<hgt(x,z)||rocks.some(o=>y<o.top&&Math.hypot(x-o.x,z-o.z)<o.r)||solids.some(o=>y<hgt(o.x,o.z)+3.4&&Math.hypot(x-o.x,z-o.z)<o.r))return false}return true}
+if(y<hgt(x,z)||rocks.some(o=>!(ign&&Math.hypot(o.x-ign.x,o.z-ign.z)<2.4)&&y<o.top&&Math.hypot(x-o.x,z-o.z)<o.r)||solids.some(o=>!(ign&&Math.hypot(o.x-ign.x,o.z-ign.z)<2.4)&&y<hgt(o.x,o.z)+3.4&&Math.hypot(x-o.x,z-o.z)<o.r))return false}return true}
 let solids=[],bars=[],WALLS=[],navEpoch=0;
 const walls=()=>WALLS,blocked=v=>Math.abs(v.x)>BX||Math.abs(v.z)>BZ||WALLS.some(o=>Math.hypot(v.x-o.x,v.z-o.z)<o.r+NAV_M);
+// AIが自分で決める移動目標点(横ステップ・射線回復・遮蔽位置など)の到達可否判定。
+// 経路探索の最終区間が通せる余白(SEG_M相当)で判定し、壁・川などの侵入不可範囲の中や際にある点は目標にしない。
+// excは遮蔽に使う岩そのもの(自分の岩の際にある peek/hide は正当なので除外する)
+const badPt=(v,exc)=>Math.abs(v.x)>BX-.4||Math.abs(v.z)>BZ-.4||WALLS.some(o=>o!==exc&&Math.hypot(v.x-o.x,v.z-o.z)<o.r+1.1);
 const nearGap=(x,z,r)=>bars.some(([bz,...g])=>Math.abs(z-bz)<r+2||Math.abs(z-bz)<r+9&&g.some(gx=>Math.abs(x-gx)<7));
 function fix(v){for(const o of walls()){const dx=v.x-o.x,dz=v.z-o.z,d=Math.hypot(dx,dz)||.01;if(d<o.r+1.2){v.x=o.x+dx/d*(o.r+1.2);v.z=o.z+(dz||.01)/d*(o.r+1.2)}}return v}
 const segHit=(ax,az,bx,bz,ws,m)=>{const dx=bx-ax,dz=bz-az,l=dx*dx+dz*dz||1;return ws.some(o=>{const k=Math.max(0,Math.min(1,((o.x-ax)*dx+(o.z-az)*dz)/l));return Math.hypot(ax+dx*k-o.x,az+dz*k-o.z)<o.r+m})};
@@ -820,7 +825,7 @@ muz.position.set(3.8,.62,7.6)}
 tur.add(muz);bake(core);bake(tur);o.veh=kind;o.giant=K;o.turret=tur;o.muzzle=muz;o.T={...o.T,range:K.range,sp:K.sp,cd:K.cd};const k=POW(),bf=data.stage===10||data.stage===30||data.stage===35?.9:data.stage===40?1.08:1;o.dmg=K.dmg*(isEx()?k*.6:1)*bf;o.max=o.hp=K.hp*(isEx()?k*.45:1)*bf;o.eva=0;o.grd=.1;o.mass=9;o.body.scale.x=4.4;o.bar.position.y=kind==='titan'?11.5:6.8;o.bar.scale.set(4*o.bar.scale.x,2.5,2.5);o.aoe=3;o.fan=kind==='titan'?6:4;o.pick=null;o.gph=0;
 const b=banner(K.n+' 出現');setTimeout(()=>b.remove(),3200)}
 // 扇状の近接攻撃(予告つき)
-function fanStep(u,fight,dt){const p=u.g.position;if((u.fan-=dt)>0)return;const t=fight.find(e=>flat(p,e.g.position)<12);if(!t)return;u.fan=u.veh==='titan'?8.3:5.5;const a=Math.atan2(t.g.position.x-p.x,t.g.position.z-p.z),m=new THREE.Mesh(new THREE.RingGeometry(2,12,24,1,-1,2),new THREE.MeshBasicMaterial({color:0xff5010,transparent:true,depthWrite:false,side:THREE.DoubleSide}));m.rotation.set(-Math.PI/2,0,a-Math.PI/2);m.position.set(p.x,hgt(p.x,p.z)+.35,p.z);S.add(m);zones.push({m,p:p.clone(),r:12,a,dmg:(u.veh==='titan'?18:30)*(isEx()?POW()*.6:1),t:1.1,u})}
+function fanStep(u,fight,dt){const p=u.g.position;if((u.fan-=dt)>0)return;const t=fight.find(e=>flat(p,e.g.position)<12&&los(p,e.g.position));if(!t)return;u.fan=u.veh==='titan'?8.3:5.5;const a=Math.atan2(t.g.position.x-p.x,t.g.position.z-p.z),m=new THREE.Mesh(new THREE.RingGeometry(2,12,24,1,-1,2),new THREE.MeshBasicMaterial({color:0xff5010,transparent:true,depthWrite:false,side:THREE.DoubleSide}));m.rotation.set(-Math.PI/2,0,a-Math.PI/2);m.position.set(p.x,hgt(p.x,p.z)+.35,p.z);S.add(m);zones.push({m,p:p.clone(),r:12,a,dmg:(u.veh==='titan'?18:30)*(isEx()?POW()*.6:1),t:1.1,u})}
 function giantStep(u,fight,dt){const K=u.giant,v=u.v.length();if(K.huge){fanStep(u,fight,dt);if(v>.2){const was=Math.sin(u.gph);u.gph+=dt*2.4;if(was*Math.sin(u.gph)<0){play('step0',u.g.position,1,.4);quake(u.g.position,.5)}}u.gl.forEach((l,i)=>{const w=v>.2?Math.sin(u.gph+i*Math.PI):0;l.rotation.x=w*.22;l.position.y=5.4+Math.max(0,w)*.4})}if(v>.2&&!K.huge){const was=Math.sin(u.gph*1);if(!K.huge)u.gph+=dt*(K.legs===2?5:3.2);if(was*Math.sin(u.gph)<0){play('step0',u.g.position,K.s>1?1:.6,K.s>1?.55:.8);if(K.s>1)quake(u.g.position,.35)}}
 if(!K.huge)u.gl.forEach((l,i)=>{const lift=v>.2?Math.max(0,Math.sin(u.gph+((i%2)^(i>>1&1))*Math.PI)):0;if(K.legs===2){l.rotation.x=lift*.5*(1)-.1;l.position.y=lift*.3}else{l.position.y=lift*.6*K.s;l.rotation.y=lift*.15*(i%2?1:-1)}});
 if((u.aoe-=dt)<0&&fight.length){u.aoe=K.ai*(.8+Math.random()*.5);const t=fight[Math.random()*fight.length|0],p=t.g.position.clone();const m=new THREE.Mesh(new THREE.RingGeometry(K.r*.86,K.r,32),new THREE.MeshBasicMaterial({color:0xff3020,transparent:true,depthWrite:false,side:THREE.DoubleSide}));m.rotation.x=-Math.PI/2;m.position.set(p.x,hgt(p.x,p.z)+.3,p.z);S.add(m);zones.push({m,p,r:K.r,dmg:K.aoe*POW(),t:1.3,u})}}
@@ -1062,8 +1067,9 @@ function coverSpot(u,t,dt){const p=u.g.position,tp=t.g.position;u.cvT-=dt;
 if(u.cv&&flat(u.cv.peek,tp)>u.T.range+1)u.cv=null;
 if(u.cvT<0){if(u.cv&&u.cv.on){u.cv.on=false;u.cvT=(u.hp<u.max*.5?2.2:1)+Math.random()*.6}else if(u.cv){u.cv.on=true;u.cvT=2.2+Math.random()}
 else{u.cvT=1+Math.random();let best=1e9;for(const o of rocks){const dist0=flat(p,o);if(dist0>10||dist0>=best)continue;const dx=o.x-tp.x,dz=o.z-tp.z,l=Math.hypot(dx,dz)||1,ux=dx/l,uz=dz/l;
-for(const side of [1,-1]){const peek=new THREE.Vector3(o.x-uz*side*(o.r+1.3)+ux*.6,0,o.z+ux*side*(o.r+1.3)+uz*.6);peek.y=hgt(peek.x,peek.z);
-if(Math.abs(peek.x)<28&&Math.abs(peek.z)<43&&flat(peek,tp)<u.T.range&&los(peek,tp)){best=dist0;u.cv={peek,hide:new THREE.Vector3(o.x+ux*(o.r+1.3),0,o.z+uz*(o.r+1.3)),on:true};u.cvT=2.5+Math.random();break}}}}}
+for(const side of [1,-1]){const peek=new THREE.Vector3(o.x-uz*side*(o.r+1.3)+ux*.6,0,o.z+ux*side*(o.r+1.3)+uz*.6),hide=new THREE.Vector3(o.x+ux*(o.r+1.3),0,o.z+uz*(o.r+1.3));fix(peek);fix(hide);peek.y=hgt(peek.x,peek.z);
+// peek/hide のどちらかが別の壁・川など侵入不可範囲の中や際にある岩は遮蔽に使わない(到達できない位置を取り続けて押し続けるのを防ぐ)
+if(Math.abs(peek.x)<28&&Math.abs(peek.z)<43&&!badPt(peek,o)&&!badPt(hide,o)&&flat(peek,tp)<u.T.range&&los(peek,tp)){best=dist0;u.cv={peek,hide,on:true};u.cvT=2.5+Math.random();break}}}}}
 return u.cv?(u.cv.on?u.cv.peek:u.cv.hide).clone():null}
 function shielded(t,from){const a=t.g.position,b=from.g.position,dx=b.x-a.x,dz=b.z-a.z,l=dx*dx+dz*dz||1;return rocks.some(o=>{if(flat(o,a)>o.r+2.4)return false;const k=Math.max(0,Math.min(1,((o.x-a.x)*dx+(o.z-a.z)*dz)/l));return Math.hypot(a.x+dx*k-o.x,a.z+dz*k-o.z)<o.r+.8})}
 const UQ={'アキヤマ':['烈火撃',{a:5,g:5},'近接武器の威力が1.8倍。'],'ミレイ':['戦線指揮',{e:5,g:5},'小隊の仲間の被ダメージを15%減らす。'],'ゴトウ':['鉄壁',{g:7},'受けるダメージを25%減らす。'],'サクマ':['四連射',{a:6,e:6},'30%の確率で四連射する。'],'レンジ':['徹甲弾',{a:6,e:4},'敵の防御と遮蔽を貫通する。'],'ノエル':['一撃必中',{a:7},'20%の確率でダメージ2倍。'],'ハヤセ':['影走り',{e:7},'移動速度と回避が上がる。'],'クロエ':['闘志回復',{a:4,e:6},'敵を撃破すると耐久が25%回復する。'],'ドウジマ':['不沈艦',{a:4,g:6},'戦闘中、耐久が少しずつ回復する。']};
@@ -1398,7 +1404,7 @@ if(c.t>5){c.done=true;c.cut.remove();outro(true)}}
 function update(dt){dustStep(dt);zoneStep(dt);gimStep(dt);
 for(const q of squads){const had=q.foes.length;q.foes=units.filter(e=>e.hp>0&&e.q.team!==q.team&&!(isoActive()&&(q===isoSquad||e.q===isoSquad))&&q.units.some(m=>m.hp>0&&m.g.position.distanceTo(e.g.position)<m.T.range&&los(m.g.position,e.g.position)));
 if(!had&&q.foes.length){const a=q.units.filter(m=>m.hp>0);if(a.length)say(a[Math.random()*a.length|0],'contact')}
-if(q.team){const f=units.find(e=>!e.q.team&&e.hp>0&&!(isoActive()&&e.q===isoSquad)&&q.units.some(m=>m.hp>0&&m.g.position.distanceTo(e.g.position)<(inWood(e.g.position)?8:15)));if(f)q.goal.copy(f.g.position);else if(obj)q.goal.copy(obj.g.position)}}
+if(q.team){const f=units.find(e=>!e.q.team&&e.hp>0&&!(isoActive()&&e.q===isoSquad)&&q.units.some(m=>m.hp>0&&m.g.position.distanceTo(e.g.position)<(inWood(e.g.position)?8:15)&&los(m.g.position,e.g.position)));if(f)q.goal.copy(f.g.position);else if(obj)q.goal.copy(obj.g.position)}}
 for(const u of units){if(u.hp<=0)continue;const q=u.q,T=u.T,p=u.g.position,d=e=>p.distanceTo(e.g.position);
 const fight=q.foes.filter(e=>e.hp>0).sort((a,b)=>d(a)-d(b)),cands=fight.filter(e=>d(e)<T.range&&los(p,e.g.position)),P=u.per,near=(u.giant&&cands.includes(u.pick)&&u.pick)||(q.team&&cands.find(e=>e.taunt>0))||(cands.includes(q.focus)&&q.focus)||(P.weak?[...cands].sort((a,b)=>a.hp-b.hp):cands)[0]||null;
 const slow=Math.min(...q.units.filter(m=>m.hp>0).map(m=>m.T.sp));
@@ -1406,16 +1412,16 @@ u.clock+=dt;u.wait-=dt;
 const key=fight.length?'戦':Math.round(q.goal.x/5)+','+Math.round(q.goal.z/5);
 if(key!==u.key){u.key=key;u.wait=P.react*(.4+Math.random()*1.2);u.side=null}
 // 戦闘中はときどき自分の判断で位置を変える
-if(near&&(u.move-=dt)<0){u.move=2+Math.random()*3;const r=Math.atan2(near.g.position.x-p.x,near.g.position.z-p.z)+(Math.random()<.5?1.57:-1.57);u.side=new THREE.Vector3(p.x+Math.sin(r)*2,0,p.z+Math.cos(r)*2)}
+if(near&&(u.move-=dt)<0){u.move=2+Math.random()*3;const r=Math.atan2(near.g.position.x-p.x,near.g.position.z-p.z)+(Math.random()<.5?1.57:-1.57);u.side=new THREE.Vector3(p.x+Math.sin(r)*2,0,p.z+Math.cos(r)*2);fix(u.side);if(badPt(u.side))u.side=null}
 if(u.side&&(!near||flat(p,u.side)<.5))u.side=null;
 // 敵AI: 射線が切れたまま3秒経ったら位置を変える(柱の陰などで両軍が止まり続ける停滞の防止)
 if(q.team&&!u.mel&&!u.act){const foeN=fight[0]||units.filter(e=>e.hp>0&&!e.q.team&&!(isoActive()&&e.q===isoSquad)&&d(e)<30).sort((a,b)=>d(a)-d(b))[0];
-if(foeN&&!near){u.losT=(u.losT||0)+dt;if(u.losT>3){u.losT=0;const a=Math.atan2(foeN.g.position.x-p.x,foeN.g.position.z-p.z)+(Math.random()<.5?1:-1)*(.7+Math.random()*.6);u.rep=new THREE.Vector3(p.x+Math.sin(a)*5,0,p.z+Math.cos(a)*5);fix(u.rep)}}else u.losT=0;
+if(foeN&&!near){u.losT=(u.losT||0)+dt;if(u.losT>3){u.losT=0;const a=Math.atan2(foeN.g.position.x-p.x,foeN.g.position.z-p.z)+(Math.random()<.5?1:-1)*(.7+Math.random()*.6);u.rep=new THREE.Vector3(p.x+Math.sin(a)*5,0,p.z+Math.cos(a)*5);fix(u.rep);if(badPt(u.rep))u.rep=null}}else u.losT=0;
 if(u.rep&&(near||flat(p,u.rep)<.7))u.rep=null}else u.rep=null;
 // 味方AI(控えめな自律行動): (1)射線回復の追撃 (2)孤立時の帰還 (3)範囲攻撃の回避。(4)修理中の後退は後段の退避処理の直後で扱う
 if(!q.team&&!u.mel&&!u.act){
 if(q.pol!==1&&!q.path.length&&!q.focus&&u.chgT<=0){const foeA=fight[0]||units.filter(e=>e.hp>0&&e.q.team&&d(e)<30).sort((a,b)=>d(a)-d(b))[0];
-if(foeA&&!near){u.aLosT=(u.aLosT||0)+dt;if(u.aLosT>3){u.aLosT=0;const a=Math.atan2(foeA.g.position.x-p.x,foeA.g.position.z-p.z)+(Math.random()<.5?1:-1)*(.7+Math.random()*.6);u.aRep=new THREE.Vector3(p.x+Math.sin(a)*5,0,p.z+Math.cos(a)*5);fix(u.aRep)}}else u.aLosT=0;
+if(foeA&&!near){u.aLosT=(u.aLosT||0)+dt;if(u.aLosT>3){u.aLosT=0;const a=Math.atan2(foeA.g.position.x-p.x,foeA.g.position.z-p.z)+(Math.random()<.5?1:-1)*(.7+Math.random()*.6);u.aRep=new THREE.Vector3(p.x+Math.sin(a)*5,0,p.z+Math.cos(a)*5);fix(u.aRep);if(badPt(u.aRep))u.aRep=null}}else u.aLosT=0;
 if(u.aRep&&(near||flat(p,u.aRep)<.7))u.aRep=null}else{u.aLosT=0;u.aRep=null}
 const matesA=q.units.filter(e=>e!==u&&e.hp>0);
 if(matesA.length&&u.chgT<=0){const c=new THREE.Vector3();matesA.forEach(e=>c.add(e.g.position));c.divideScalar(matesA.length).setY(0);u.aHomeC=c;const isoD=flat(p,c);
@@ -1435,7 +1441,7 @@ if(!q.team&&u.aHome&&!q.path.length&&u.aHomeC&&!u.mel)dest=u.aHomeC.clone().add(
 // 反応待ち(wait)で射線回復の移動先(rep/aRep)まで止めると、目標の移動でwaitが更新され続けた時に二度と動けなくなるため、回復移動は止めない
 if(u.wait>0&&!u.rep&&!u.aRep)dest=p.clone();
 const close=fight[0];u.mcd-=dt;
-if(close&&!u.veh&&!u.mel&&!u.act&&u.mcd<0&&d(close)<2.8){u.mel={t:0,tg:close,hit:false};if(u.chgT>0){u.chgB=1;u.chgT=0}say(u,'melee')}
+if(close&&!u.veh&&!u.mel&&!u.act&&u.mcd<0&&d(close)<2.8&&los(p,close.g.position)){u.mel={t:0,tg:close,hit:false};if(u.chgT>0){u.chgB=1;u.chgT=0}say(u,'melee')}
 if(u.mel)dest=p.clone();else if(close&&!q.pol&&u.T.b===0&&u.mcd<0&&d(close)<7+(sk(u,'m')>=3?3:0)&&los(p,close.g.position))dest=close.g.position.clone().add(p.clone().sub(close.g.position).setY(0).setLength(1.9));
 u.healing=false;u.taunt-=dt;u.tn-=dt;
 if(!q.team&&u.tn<0&&fight[0]&&(u.T.b===0||EQ[u.d.q||0].k===3)){u.tn=12;u.taunt=5;pop('provoke',p);say(u,'taunt')}
@@ -1460,13 +1466,19 @@ else if(u.T.b===4){const tg=fight.find(e=>d(e)>T.range&&d(e)<T.range+7&&los(p,e.
 fix(dest);const full=flat(p,dest),step=full>.3?nav(u,dest):dest,to=step.clone().sub(p);to.y=0;const len=Math.max(to.length(),full);
 // スタック検知(保険): 移動目標があるのに一定時間ほとんど進めていない場合は、その場で押し続けず経路を引き直す。
 // 引き直しても同じ場所で詰まる場合は、詰まった経由点付近を一時的に通行不可にして、袋小路から後退・迂回させる(味方・敵共通)
+// 「進めた」判定は移動量ではなく、目標までの距離が縮んだか・経路の経由点が進んだかで見る。
+// 壁沿いのスライドや往復では距離が縮まらないため検知がリセットされず、交戦中の接近・位置取りの移動でも効く。
+// 発動したら、その場しのぎの位置取り目標(横ステップ・射線回復・遮蔽)はいったん捨てて、経路探索での引き直しに任せる
 u.stkC=(u.stkC||0)+dt;if(u.avoid&&u.avoid.length){for(const o of u.avoid)o.t-=dt;u.avoid=u.avoid.filter(o=>o.t>0)}
-if(full>1.5&&!u.act&&!u.mel){if(!u.stkA){u.stkA=p.clone();u.stkT=0}
-if(flat(p,u.stkA)>.9){u.stkA.copy(p);u.stkT=0;u.stkN=0}else if((u.stkT+=dt)>1.4){u.stkT=0;const bp=u.nav&&u.nav.length?u.nav[0].clone():to.length()>.1?p.clone().add(to.clone().setY(0).setLength(Math.min(1.8,to.length()))):p.clone().add(new THREE.Vector3(Math.sin(u.g.rotation.y),0,Math.cos(u.g.rotation.y)).multiplyScalar(1.8));u.stkA.copy(p);u.nav=null;u.navTo=null;
+if(full>1.1&&!u.act&&!u.mel){const w0=u.nav&&u.nav.length?u.nav[0]:null;
+if(!u.stkA){u.stkA=p.clone();u.stkT=0;u.stkD=full;u.stkW=w0?w0.clone():null}
+if(full<u.stkD-.6||(w0&&u.stkW&&(Math.abs(w0.x-u.stkW.x)>.1||Math.abs(w0.z-u.stkW.z)>.1))||(!w0&&u.stkW)){u.stkA.copy(p);u.stkT=0;u.stkN=0;u.stkD=full;u.stkW=w0?w0.clone():null}
+else if((u.stkT+=dt)>1.4){u.stkT=0;u.stkD=full;u.stkW=w0?w0.clone():null;const bp=u.nav&&u.nav.length?u.nav[0].clone():to.length()>.1?p.clone().add(to.clone().setY(0).setLength(Math.min(1.8,to.length()))):p.clone().add(new THREE.Vector3(Math.sin(u.g.rotation.y),0,Math.cos(u.g.rotation.y)).multiplyScalar(1.8));u.stkA.copy(p);u.nav=null;u.navTo=null;
+u.side=null;u.rep=null;u.aRep=null;if(u.cv){u.cv=null;u.cvT=Math.max(u.cvT||0,2)}
 if(u.stkN&&u.stkLP&&u.stkC-u.stkLT<7&&flat(p,u.stkLP)<2){u.avoid=u.avoid||[];u.avoid.push({x:bp.x,z:bp.z,r:2.3,t:7});if(u.avoid.length>4)u.avoid.shift()}
 u.stkLP=p.clone();u.stkLT=u.stkC;u.stkN=(u.stkN||0)+1}}else{u.stkA=null;u.stkT=0}
 u.slow-=dt;motion(u,to,len,(has(u,'ハヤセ')?1.25:1)*(sk(u,'e')>=25?1.2:1)*(sk(u,'e')>=30?1.15:1)*(u.slow>0?.5:1)*(u.chgT>0?2.4:1)*(!q.team&&u.aHome&&!q.path.length?1.7:1)*(fight.length?T.sp:slow)*P.sp*(inWood(p)&&u.T.b!==2?.6:1)*(u.T.b===2?1:slowF(p)),dt);
-const target=near||(q.team&&obj&&obj.hp>0&&flat(p,obj.g.position)<T.range?obj:null);u.tgt=target;
+const target=near||(q.team&&obj&&obj.hp>0&&flat(p,obj.g.position)<T.range&&los(p,obj.g.position,obj.g.position)?obj:null);u.tgt=target;
 let aim=target?0:Math.sin(u.clock*.7)*.55;if(target!==u.last){u.last=target;u.cd=Math.max(u.cd,P.react*Math.random()*1.5)}
 // 向き管理: 脚(下半身=g)は移動方向、上半身(body)は照準方向を担う。bodyの捻りは±TW(約66°)までに制限し、
 // 目標がその範囲外にいる時は静止〜低速時に脚ごと目標側へ回して超過分を脚側が引き受ける(脚と上半身が逆向きにならない)
