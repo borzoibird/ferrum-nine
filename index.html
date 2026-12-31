@@ -772,11 +772,11 @@ if(z.a!=null){play('smash',z.p,1,.6);quake(z.p,.9);for(const e of units)if(e.hp>
 for(let k=0;k<5;k++){const q=z.p.clone();q.x+=(Math.random()-.5)*z.r*1.4;q.z+=(Math.random()-.5)*z.r*1.4;q.y=hgt(q.x,q.z);zap(q.clone().setY(q.y+14),q,.09,0xff9030,.25,0);explodeSmall(q)}play('boom',z.p,.8);quake(z.p,.6);
 for(const e of units)if(e.hp>0&&!e.q.team&&flat(e.g.position,z.p)<z.r)land({u:{...z.u,src:z.u,dmg:z.dmg},target:e})}}
 GK.behemoth={n:'陸上戦艦「ベヘモス」',huge:1,hp:1700,dmg:42,cd:3.6,range:24,sp:.9,aoe:13,r:6,ai:4.5,fanDmg:30,fanCd:5.5,fanR:12};
-// テュポーン種: 20話=テュポーン(攻撃サイクルは弱体化前の間隔: 単体cd3.6/円範囲の間隔係数ai4/扇fanCd5.5、威力は弱体化後の値のまま)
-// 40話=テュポーン改(独立定義。黒系装甲+追加装甲+三連円範囲砲撃。素の数値は20話比で耐久+24%/単体+28%/円範囲+44%/扇+44%にし、
-// エクストラ終盤の平均Lv25前後・最上位装備の成長曲線を少し上回るよう、40話の倍率適用後も20話実効値の約2.4倍の火力・約2.26倍の耐久になる)
-GK.titan={n:'暴走試作機「テュポーン」',huge:1,hp:1900,dmg:25,cd:3.6,range:24,sp:1.2,aoe:9,r:6.5,ai:4,fanDmg:18,fanCd:5.5,fanR:12};
-GK.titanKai={n:'暴走試作機「テュポーン改」',huge:1,hp:2350,dmg:32,cd:3.2,range:26,sp:1.25,aoe:13,r:7,ai:5,fanDmg:26,fanCd:5,fanR:13};
+// テュポーン種: 20話=テュポーン(攻撃サイクルは弱体化前の間隔: 単体cd3.6/円範囲の間隔係数ai4/扇fanCd5.5)
+// 40話=テュポーン改(独立定義。黒系装甲+追加装甲+三連円範囲砲撃)
+// 強化調整: 両種とも攻撃力(単体/円範囲/扇)は従来値の+15%(端数は従来値ベースで丸め)、HPは1.5倍。改の三連砲撃は円範囲の値に連動する
+GK.titan={n:'暴走試作機「テュポーン」',huge:1,hp:2850,dmg:29,cd:3.6,range:24,sp:1.2,aoe:10,r:6.5,ai:4,fanDmg:21,fanCd:5.5,fanR:12};
+GK.titanKai={n:'暴走試作機「テュポーン改」',huge:1,hp:3525,dmg:37,cd:3.2,range:26,sp:1.25,aoe:15,r:7,ai:5,fanDmg:30,fanCd:5,fanR:13};
 function titan(o,kind){const K=GK[kind],g=o.g,c=army()[1],hull=L(c),sub=L(shade(c,.55)),dark=L(0x25292c),steel=L(0x8d969c),red=L(0x8a2a1c),eye=B(0xff2010);[o.body,o.pel,...o.legs.map(l=>l.hip)].forEach(x=>g.remove(x));
 const core=new THREE.Group(),tur=new THREE.Group(),muz=new THREE.Object3D();g.add(core,tur);o.gl=[];
 const turret=(x,y,z,k,p)=>{box(1.2*k,.6*k,1.3*k,sub,x,y,z,p);for(const d of [-.25,.25])box(.18*k,.18*k,1.8*k,dark,x+d*k,y,z+1.3*k,p);box(.3*k,.12*k,.06,eye,x,y+.2*k,z+.68*k,p)};
@@ -801,7 +801,7 @@ box(.4,1.9,.4,dark,d*.05,-1.2,-.5,kn);const sn=frust(.38,.55,2.1,ggreen,d*.07,-1
 if(kai)box(1.05,1.8,.22,olive,d*.07,-1.15,1.02,kn).rotation.x=.06;
 if(hv){box(.25,2,1.6,olive,d*.67,-1.15,.1,kn)}else for(const s of [-1,1])cyl(.07,1.9,steel,d*(-.25)+s*.3,-1.15,.62,kn);
 disc(.34,.8,dark,0,0,0,an);
-box(hv?2.5:2.1,.5,hv?3.9:3.4,dark,d*.1,-.25,hv?.55:.4,an);box(hv?1.9:1.6,.34,1,gun,d*.1,-.35,hv?2.55:2.2,an).rotation.x=.16;box(1.8,.6,.9,gun,d*.1,-.17,-1.55,an);
+box(hv?2.5:2.1,.5,hv?3.9:3.4,dark,d*.1,-.25,hv?.55:.4,an);box(hv?1.52:1.28,.27,.8,gun,d*.1,-.33,hv?2.38:2.06,an).rotation.x=.16;box(1.8,.6,.9,gun,d*.1,-.17,-1.55,an);
 if(hv)box(.5,.4,2.6,gun,d*.85,-.27,.2,an);
 lg.scale.set(1.2,1,1.2);
 bake(lg);bake(kn);bake(an);o.tlegs.push({h:lg,k:kn,a:an})}
@@ -824,14 +824,18 @@ if(kai)box(1.7,.45,2.4,olive,0,1.02,-1.3,armR);
 muz.position.set(0,0,4.6);armR.add(muz);bake(armR);o.armR=armR;
 disc(.62,.7,ggreen,3.8,.5,-1.15,tur);box(.3,.18,1.2,dark,3.8,.98,-.25,tur).rotation.x=.3;box(.5,.12,.06,amber,0,.7,.55,armR);
 disc(.55,.7,dark,-2.5,2.85,0,tur);box(.85,1.5,.95,ggreen,-3.15,2,0,tur).rotation.z=-.1;disc(.42,.6,steel,-3.3,1.2,.1,tur);
-// 左腕=ガトリング: 右主砲と同じ砲身長4.4の6砲身クラスタ。クラスタ全体が回転し、扇攻撃では腕ごと薙ぎ払う(titanFanで駆動)
-const armL=new THREE.Group();armL.position.set(-3.45,.55,.3);tur.add(armL);
-box(1.1,1.25,1.7,gun,0,-.05,-.35,armL);cyl(.5,.8,dark,0,.05,-1.15,armL,'x');box(.2,.2,3.6,dark,0,-.52,2.3,armL);box(.9,.35,1.1,ggreen,0,.78,-.5,armL);
-if(kai)box(1.3,.4,2,ggreen,0,.85,-.3,armL);
-const gat=new THREE.Group();gat.position.set(0,0,4.9);armL.add(gat);
-for(let bi=0;bi<6;bi++){const ba=bi/6*Math.PI*2;cyl(.09,4.4,dark,Math.cos(ba)*.24,Math.sin(ba)*.24,0,gat,'x')}
-cyl(.15,4.5,steel,0,0,0,gat,'x');cyl(.36,.22,steel,0,0,2.15,gat,'x');cyl(.36,.22,dark,0,0,-2.15,gat,'x');
-const muzL=new THREE.Object3D();muzL.position.set(0,0,7.15);armL.add(muzL);
+// 左腕=ガトリング: 右主砲と同じ砲身長4.4の6砲身クラスタ。クラスタ全体が回転し、扇攻撃では腕ごと薙ぎ払う(titanFanで駆動)。
+// 砲身だけが浮いて見えないよう、前腕ハウジングを前方へ延長し、テーパー状の移行部を介して砲身後端を前腕内部から生やす一体構造にする
+const armL=new THREE.Group();armL.position.set(-3.45,.55,.3);armL.rotation.order='YXZ';tur.add(armL);
+box(1.15,1.3,3.1,gun,0,-.02,.95,armL);cyl(.5,.8,dark,0,.05,-1.15,armL,'x');box(.7,.9,1,dark,0,.72,-.8,armL);
+for(const sd of [-1,1])box(.2,1,2.2,gun,sd*.68,-.02,1.2,armL);
+const trL=new THREE.Mesh(new THREE.CylinderGeometry(.48,.58,1.25,8,1,true),dark);trL.position.set(0,0,2.92);trL.rotation.x=Math.PI/2;armL.add(trL);
+box(.24,.24,2.8,dark,0,-.58,3.3,armL);box(.95,.35,1.6,ggreen,0,.8,.2,armL);
+if(kai)box(1.35,.4,2.6,ggreen,0,.87,.5,armL);
+const gat=new THREE.Group();gat.position.set(0,0,4.35);armL.add(gat);
+for(let bi=0;bi<6;bi++){const ba=bi/6*Math.PI*2;cyl(.13,4.4,dark,Math.cos(ba)*.31,Math.sin(ba)*.31,0,gat,'x')}
+cyl(.2,4.5,steel,0,0,0,gat,'x');cyl(.5,.3,steel,0,0,1.95,gat,'x');cyl(.5,.3,dark,0,0,-1.95,gat,'x');
+const muzL=new THREE.Object3D();muzL.position.set(0,0,6.6);armL.add(muzL);
 bake(armL);bake(gat);o.armL=armL;o.gat=gat;o.muzzleL=muzL;
 box(.3,2.7,2.3,olive,-4.18,1.15,.2,tur).rotation.z=.1;box(.18,2,1.7,ggreen,-4.42,1.15,.2,tur).rotation.z=.1;
 box(.7,.5,.7,dark,-1.55,3.28,-.7,tur);box(.85,.45,.95,gun,-1.55,3.72,-.7,tur);for(const bd of [-.2,.2])cyl(.07,.9,dark,-1.55+bd,3.72,.1,tur,'x');box(.24,.08,.05,eye,-1.55,3.84,-.2,tur);
@@ -849,28 +853,31 @@ const b=banner(K.n+' 出現');setTimeout(()=>b.remove(),3200)}
 // 扇状の近接攻撃(予告つき)
 function fanStep(u,fight,dt){const p=u.g.position;if((u.fan-=dt)>0)return;const t=fight.find(e=>flat(p,e.g.position)<12&&los(p,e.g.position));if(!t)return;u.fan=u.giant.fanCd;const a=Math.atan2(t.g.position.x-p.x,t.g.position.z-p.z),m=new THREE.Mesh(new THREE.RingGeometry(2,12,24,1,-1,2),new THREE.MeshBasicMaterial({color:0xff5010,transparent:true,depthWrite:false,side:THREE.DoubleSide}));m.rotation.set(-Math.PI/2,0,a-Math.PI/2);m.position.set(p.x,hgt(p.x,p.z)+.35,p.z);S.add(m);zones.push({m,p:p.clone(),r:12,a,dmg:u.giant.fanDmg*(isEx()?POW()*.6:1),t:1.1,u})}
 // テュポーン種の扇攻撃: 左腕ガトリングの薙ぎ払い掃射。予告表示+砲身回転の助走の後、腕を扇の端から端へ振りながら撃ち続け、
-// 掃射線が通過した範囲にダメージを与える(従来の着弾式扇攻撃とは別挙動)。ベヘモスは従来どおりfanStepを使う
+// 掃射線が通過した範囲にダメージを与える(従来の着弾式扇攻撃とは別挙動)。ベヘモスは従来どおりfanStepを使う。
+// 掃射は肘から先だけで振らず、上半身(砲塔+胴体)のひねり(u.swpTw: titanStepで砲塔ヨーへ合成)が掃射角の約4割を担い、
+// 肩ピボットの腕全体の振り+腕のピッチの弧+肩のロールで残りを担う。銃口の世界方向は従来どおりcurに一致させる
 function titanFan(u,fight,dt){const K=u.giant,p=u.g.position,turW=u.g.rotation.y+u.turret.rotation.y;
 if(u.gat&&(u.swp||u.fan<1.2))u.gat.rotation.z+=dt*(u.swp&&u.swp.ph===1?42:9);
-if(!u.swp){if((u.fan-=dt)>0){if(u.armL){u.armL.rotation.y+=((u.turOff||0)*.85-u.armL.rotation.y)*Math.min(1,dt*3);u.armL.rotation.x+=(0-u.armL.rotation.x)*Math.min(1,dt*3)}return}
+if(!u.swp){u.swpTwT=0;if((u.fan-=dt)>0){if(u.armL){u.armL.rotation.y+=((u.turOff||0)*.85-u.armL.rotation.y)*Math.min(1,dt*3);u.armL.rotation.x+=(0-u.armL.rotation.x)*Math.min(1,dt*3);u.armL.rotation.z+=(0-u.armL.rotation.z)*Math.min(1,dt*3)}return}
 const t=fight.find(e=>e.hp>0&&flat(p,e.g.position)<K.fanR+1&&los(p,e.g.position));if(!t){u.fan=.5;return}
 const a=Math.atan2(t.g.position.x-p.x,t.g.position.z-p.z),m=new THREE.Mesh(new THREE.RingGeometry(2,K.fanR,24,1,-1,2),new THREE.MeshBasicMaterial({color:0xff5010,transparent:true,depthWrite:false,side:THREE.DoubleSide}));
-m.rotation.set(-Math.PI/2,0,a-Math.PI/2);m.position.set(p.x,hgt(p.x,p.z)+.35,p.z);S.add(m);u.swp={ph:0,t:.8,a0:a-1.05,a1:a+1.05,m};return}
+m.rotation.set(-Math.PI/2,0,a-Math.PI/2);m.position.set(p.x,hgt(p.x,p.z)+.35,p.z);S.add(m);u.swp={ph:0,t:.8,a,a0:a-1.05,a1:a+1.05,m};return}
 const s=u.swp;
-if(u.armL)u.armL.rotation.x+=(.06-u.armL.rotation.x)*Math.min(1,dt*5);
-if(s.ph===0){s.t-=dt;if(u.armL)u.armL.rotation.y+=turnTo(0,(s.a0-turW)-u.armL.rotation.y,9)*Math.min(1,dt*4.5);
+if(s.ph===0){s.t-=dt;u.swpTwT=(s.a0-s.a)*.38;
+if(u.armL){u.armL.rotation.y=(s.a0-turW);u.armL.rotation.x+=(.03-u.armL.rotation.x)*Math.min(1,dt*5);u.armL.rotation.z+=((s.a-s.a0)*.14-u.armL.rotation.z)*Math.min(1,dt*4)}
 if(s.t<=0){S.remove(s.m);s.ph=1;s.t=1.5;s.tk=0;s.dk=0;s.acc=new Map()}return}
 s.t-=dt;const e=1-Math.max(0,s.t)/1.5,cur=s.a0+(s.a1-s.a0)*e;
-if(u.armL)u.armL.rotation.y=cur-turW;
+u.swpTwT=(cur-s.a)*.38;
+if(u.armL){u.armL.rotation.y=cur-turW;u.armL.rotation.x+=(.06+Math.sin(e*Math.PI)*.09-u.armL.rotation.x)*Math.min(1,dt*6)+(Math.random()-.5)*.016;u.armL.rotation.z+=(-(cur-s.a)*.14-u.armL.rotation.z)*Math.min(1,dt*5)}
 if(u.muzzleL&&(s.tk-=dt)<=0){s.tk=.09;const mz=u.muzzleL.getWorldPosition(new THREE.Vector3()),d2=6+Math.random()*6.5,ep=new THREE.Vector3(p.x+Math.sin(cur)*d2,0,p.z+Math.cos(cur)*d2);ep.y=hgt(ep.x,ep.z)+.5;zap(mz,ep,.05,0xffc860,.07,0);if(Math.random()<.5)sparks(ep,1);play('g_balL',p,.35,1.7)}
 // 1回の掃射で1機に与える累計は扇威力(K.fanDmg)までで頭打ちにする(掃射線内に留まり続けても指定威力を超えない)
 if((s.dk-=dt)<=0){s.dk=.12;const td=K.fanDmg*.3;for(const e2 of fight){if(e2.hp<=0||flat(p,e2.g.position)>=K.fanR)continue;const ea=Math.atan2(e2.g.position.x-p.x,e2.g.position.z-p.z),da=Math.atan2(Math.sin(ea-cur),Math.cos(ea-cur));if(Math.abs(da)<.24&&los(p,e2.g.position)){const done=s.acc.get(e2)||0,give=Math.min(td,K.fanDmg-done);if(give>0){s.acc.set(e2,done+give);land({u:{...u,src:u,dmg:give},target:e2})}}}}
-if(s.t<=0){u.swp=null;u.fan=K.fanCd}}
+if(s.t<=0){u.swp=null;u.swpTwT=0;u.fan=K.fanCd}}
 // テュポーン種の歩行・姿勢・照準: 通常機の歩き方(接地固定+2骨IK+着地インパルス+バネ補間)を、動作速度は通常機の約半分で適用する。
 // 足裏は着地したワールド座標へ離地まで固定し、踏み替え判定は通常機と同じ「支持脚が届く範囲を超える前」に行うため接地滑りが出ない
 function titanStep(u,fight,dt){const K=u.giant,p=u.g.position,H=u.g.rotation.y,sn=Math.sin(H),cs=Math.cos(H),spd=u.v.length();
 const L1=2.75,L2=2.7,HIPY=5.4,STF=[.8,-1.2];
-if(!u.tfp){u.tfp=[null,null];u.tsw=[null,null];u.tfy=[H,H];u.tSm=[[0,.3],[0,.3]];u.tlz=[null,null];u.tBob=0;u.tBobV=0;u.turOff=0;u.hYawT=0;u.hPitT=.1;u.hYawV=0;u.hPitV=0;u.tLv=0;
+if(!u.tfp){u.tfp=[null,null];u.tsw=[null,null];u.tfy=[H,H];u.tSm=[[0,.3],[0,.3]];u.tlz=[null,null];u.tBob=0;u.tBobV=0;u.turOff=0;u.swpTw=0;u.swpTwT=0;u.hYawT=0;u.hPitT=.1;u.hYawV=0;u.hPitV=0;u.tLv=0;
 for(let i=0;i<2;i++){const sx=i?1.9:-1.9,lz=STF[i],fx=p.x+sx*cs+lz*sn,fz=p.z-sx*sn+lz*cs;u.tfp[i]={x:fx,z:fz,y:hgt(fx,fz)}}}
 // 歩幅目標は「脛が膝より前へ出ない」拘束(hip+knee>=.05、通常機の歩行ルール)の内側に収める: 届かない目標を置くとIKが飽和して足が滑るため、
 // 歩幅は控えめにし、速度は歩数で稼ぐ(超重量級らしく遅く重い歩調になる)
@@ -915,7 +922,9 @@ if(u.aimPt&&(u.aimPt.t-=dt)<=0)u.aimPt=null;
 const tp=u.aimPt?u.aimPt:(u.tgt&&u.tgt.hp>0?{x:u.tgt.g.position.x,z:u.tgt.g.position.z,y:u.tgt.g.position.y+1.6}:null);
 let offT=0,pitR=0;
 if(tp){const wy=Math.atan2(tp.x-p.x,tp.z-p.z),td2=Math.max(4,Math.hypot(tp.x-p.x,tp.z-p.z));offT=clamp(turnTo(0,wy-(H+u.body.rotation.y),9),-.85,.85);pitR=clamp(Math.atan2((p.y+6.85)-(tp.y==null?hgt(tp.x,tp.z)+.4:tp.y),td2),-.1,.38)}
-u.turOff+=(offT-u.turOff)*Math.min(1,dt*2.6);u.turret.rotation.y+=u.turOff;
+u.turOff+=(offT-u.turOff)*Math.min(1,dt*2.6);
+// 掃射時の上半身のひねり: 目標角(u.swpTwT)へ減衰追従させ、砲塔ヨーへ合成する。胴体(core)もその1/4だけ同方向へ捻り、砲塔はひねり方向へ僅かに傾ける
+u.swpTw=(u.swpTw||0)+((u.swpTwT||0)-(u.swpTw||0))*Math.min(1,dt*3.4);u.turret.rotation.y+=u.turOff+u.swpTw;u.core.rotation.y=u.swpTw*.25;u.turret.rotation.z=-u.swpTw*.3;
 if(u.armR)u.armR.rotation.x+=(pitR-u.armR.rotation.x)*Math.min(1,dt*3);
 // 頭部センサー: 標的の中心をバネ減衰で追従(通常機の頭部追従と同じ方式・約半速)。無標的時はゆっくり走査
 if(u.hd){let ry,rp;
