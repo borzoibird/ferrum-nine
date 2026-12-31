@@ -773,20 +773,54 @@ if(z.a!=null){play('smash',z.p,1,.6);quake(z.p,.9);for(const e of units)if(e.hp>
 for(let k=0;k<5;k++){const q=z.p.clone();q.x+=(Math.random()-.5)*z.r*1.4;q.z+=(Math.random()-.5)*z.r*1.4;q.y=hgt(q.x,q.z);zap(q.clone().setY(q.y+14),q,.09,0xff9030,.25,0);explodeSmall(q)}play('boom',z.p,.8);quake(z.p,.6);
 for(const e of units)if(e.hp>0&&!e.q.team&&flat(e.g.position,z.p)<z.r)land({u:{...z.u,src:z.u,dmg:z.dmg},target:e})}}
 GK.behemoth={n:'陸上戦艦「ベヘモス」',huge:1,hp:1700,dmg:42,cd:3.6,range:24,sp:.9,aoe:13,r:6,ai:4.5};
-GK.titan={n:'暴走試作機「テュポーン」',huge:1,hp:1900,dmg:42,cd:3.6,range:24,sp:1.2,aoe:15,r:6.5,ai:4};
+GK.titan={n:'暴走試作機「テュポーン」',huge:1,hp:1900,dmg:25,cd:5.4,range:24,sp:1.2,aoe:9,r:6.5,ai:6};
 function titan(o,kind){const K=GK[kind],g=o.g,c=army()[1],hull=L(c),sub=L(shade(c,.55)),dark=L(0x25292c),steel=L(0x8d969c),red=L(0x8a2a1c),eye=B(0xff2010);[o.body,o.pel,...o.legs.map(l=>l.hip)].forEach(x=>g.remove(x));
 const core=new THREE.Group(),tur=new THREE.Group(),muz=new THREE.Object3D();g.add(core,tur);o.gl=[];
 const turret=(x,y,z,k,p)=>{box(1.2*k,.6*k,1.3*k,sub,x,y,z,p);for(const d of [-.25,.25])box(.18*k,.18*k,1.8*k,dark,x+d*k,y,z+1.3*k,p);box(.3*k,.12*k,.06,eye,x,y+.2*k,z+.68*k,p)};
 if(kind==='behemoth'){box(6,1.6,9,hull,0,1.9,0,core);box(5,.8,7,sub,0,3,-.3,core);for(const d of [-1,1]){box(1.6,1.6,9.6,dark,d*3.7,.85,0,core);box(1.9,.3,9.2,hull,d*3.7,1.8,0,core);for(let k=0;k<7;k++)box(1.75,1,.5,steel,d*3.7,.7,-3.9+k*1.3,core);turret(d*2.2,3.7,-3,1,core);turret(d*2.3,3.6,2.4,.9,core);for(let k=0;k<3;k++)box(.5,1.8,.5,dark,d*(.6+k*.5),4,-4.2,core)}
 tur.position.set(0,3.4,.3);box(3.4,1.5,3.6,hull,0,.7,0,tur);box(1.8,.7,1.6,sub,0,1.8,-.4,tur);for(const d of [-.6,.6]){box(.55,.55,5.5,dark,d,.7,4,tur);box(.8,.8,.7,steel,d,.7,6.6,tur)}box(1.4,.3,.1,eye,0,1.9,.45,tur);muz.position.set(0,.7,7)}
-else{const H=5.4;for(const d of [-1,1]){const lg=new THREE.Group();lg.position.set(d*1.9,H,0);g.add(lg);box(1.4,2.8,1.7,hull,d*.2,-1.3,0,lg);box(1.7,.9,2,dark,d*.3,-2.8,.3,lg);box(1.6,2.8,1.9,sub,d*.4,-3.9,0,lg);box(2.6,.8,3.6,dark,d*.5,-5.1,.4,lg);for(let k=0;k<3;k++)box(.3,2,.3,steel,d*(1.2+k*.02),-3.6,-.8+k*.7,lg);bake(lg);o.gl.push(lg)}
-box(4.4,1.2,2.6,dark,0,H+.2,0,core);tur.position.set(0,H+.8,0);box(3,1,2.2,dark,0,.4,0,tur);box(5.4,3,3.4,hull,0,2.2,0,tur);box(3.4,1.4,1,red,0,1.8,1.8,tur);box(1.6,1,1.6,sub,0,4.2,.3,tur);box(1.2,.22,.1,eye,0,4.3,1.15,tur);
-for(const d of [-1,1]){turret(d*2,4.2,-.6,1.2,tur);box(2.2,2,2.6,sub,d*4,2.8,0,tur);box(1,2.6,1,dark,d*4.3,1,0,tur);box(1.6,1.5,3.4,hull,d*4.5,-.2,1.2,tur);for(let k=0;k<6;k++)box(.35,.35,.1,dark,d*4+(k%2-.5)*.9,2.3+(k/2|0)*.55,1.35,tur)}
-box(.9,.9,4.6,dark,4.5,0,4.4,tur);box(.3,.5,5,steel,-4.5,-.4,4.6,tur);box(.12,.2,4.6,B(0xff5030),-4.5,-.7,4.6,tur);muz.position.set(4.5,0,7)}
-tur.add(muz);bake(core);bake(tur);o.veh=kind;o.giant=K;o.turret=tur;o.muzzle=muz;o.T={...o.T,range:K.range,sp:K.sp,cd:K.cd};const k=POW(),bf=data.stage===10||data.stage===30||data.stage===35?.9:data.stage===40?1.08:1;o.dmg=K.dmg*(isEx()?k*.6:1)*bf;o.max=o.hp=K.hp*(isEx()?k*.45:1)*bf;o.eva=0;o.grd=.1;o.mass=9;o.body.scale.x=4.4;o.bar.position.y=kind==='titan'?11.5:6.8;o.bar.scale.set(4*o.bar.scale.x,2.5,2.5);o.aoe=3;o.fan=4;o.pick=null;o.gph=0;
+else{const H=5.4,olive=L(0x4b4f3a),ggreen=L(0x59614f),gun=L(0x3b4043),amber=B(0xff9a1e);
+const frust=(rt,rb,h,m,x,y,z,pp)=>{const q=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,4),m);q.position.set(x,y,z);q.rotation.y=Math.PI/4;pp.add(q);return q};
+const disc=(r,len,m,x,y,z,pp)=>cyl(r,len,m,x,y,z,pp,'z');
+for(const d of [-1,1]){const lg=new THREE.Group(),hv=d>0;lg.position.set(d*1.9,H,0);g.add(lg);
+disc(.58,1.15,dark,d*.15,-.05,0,lg);box(1.15,1,1.9,gun,d*.15,-.15,.1,lg);
+box(.34,2.2,.34,dark,d*.35,-1.55,-.55,lg);box(.34,2.2,.34,dark,d*.35,-1.55,.55,lg);
+const th=frust(.5,.4,2.3,hv?olive:ggreen,d*.32,-1.5,.05,lg);th.scale.z=.78;box(hv?1.3:1.05,2,.28,olive,d*.34,-1.45,.72,lg).rotation.x=-.1;
+disc(.52,.95,steel,d*.35,-2.75,0,lg);box(.95,.8,.5,ggreen,d*.35,-2.75,.78,lg).rotation.x=.2;
+for(const s of [-1,1])cyl(.08,1.15,steel,d*.35+s*.38,-2.05,.52,lg);
+box(.4,1.9,.4,dark,d*.4,-3.95,-.5,lg);const sn=frust(.38,.55,2.1,ggreen,d*.42,-3.95,.15,lg);sn.scale.z=.75;box(.9,1.5,.9,gun,d*.42,-3.8,-.78,lg);
+if(hv){box(.25,2,1.6,olive,d*1.02,-3.9,.1,lg);box(.5,.4,2.6,gun,d*1.3,-5.22,.2,lg)}else for(const s of [-1,1])cyl(.07,1.9,steel,d*.1+s*.3,-3.9,.62,lg);
+disc(.34,.8,dark,d*.45,-4.95,0,lg);
+box(hv?2.5:2.1,.5,hv?3.9:3.4,dark,d*.55,-5.2,hv?.55:.4,lg);box(hv?1.9:1.6,.34,1,gun,d*.55,-5.3,hv?2.55:2.2,lg).rotation.x=.16;box(1.8,.6,.9,gun,d*.55,-5.12,-1.55,lg);
+bake(lg);o.gl.push(lg)}
+box(4.9,1.05,2.7,dark,0,5.58,.1,core);box(3.6,.4,2,gun,0,6.05,-.2,core);
+for(const d of [-1,1]){box(1.25,1.35,2.5,gun,d*2.15,5.5,.1,core);disc(.62,.5,steel,d*2.82,5.5,.1,core);box(.4,1.5,1.1,dark,d*2.62,4.8,-1.15,core).rotation.z=d*.35;box(.22,.95,1.6,ggreen,d*2.58,4.92,.35,core).rotation.z=d*-.14;for(const s of [-1,1])cyl(.1,1.3,steel,d*1.55,5.15,s*.85,core)}
+for(const kx of [-1,0,1])box(1.35,.95,.22,olive,kx*1.45,4.95,1.52,core).rotation.x=.35;
+box(3.4,.9,.22,ggreen,0,5,-1.48,core).rotation.x=-.3;box(.5,.14,.06,amber,0,5.62,1.48,core);
+tur.position.set(0,H+.8,0);
+box(2.7,.8,1.95,dark,0,.45,0,tur);box(1.7,.6,.2,gun,0,.5,1.06,tur).rotation.x=.15;for(const d of [-1,1]){box(.22,.65,1.5,ggreen,d*1.44,.45,0,tur);cyl(.12,1,steel,d*.95,.05,.72,tur);cyl(.12,1,steel,d*.95,.05,-.72,tur)}
+box(3.5,2.3,2.5,dark,0,2,-.1,tur);const ch=frust(1.45,1.85,2.3,olive,0,2.05,0,tur);ch.scale.set(1.18,1,.82);
+box(.85,.85,.25,red,0,2.15,1.12,tur);box(2.9,1.85,.3,ggreen,-.35,2.15,1.3,tur).rotation.x=-.3;box(2.1,1.05,.24,gun,.3,1.3,1.4,tur).rotation.x=-.3;
+for(let k2=0;k2<3;k2++)box(.15,.12,1.1,dark,-1.82,2.55-k2*.32,.3,tur);
+for(const d of [-1,1])box(1.3,.8,1.4,dark,d*1.95,2.75,0,tur);
+disc(.72,.8,dark,2.6,2.9,0,tur);box(1.5,.5,.9,gun,2,3.32,-.3,tur).rotation.z=-.25;box(.45,1.3,.8,dark,2.78,2.2,-.5,tur);
+box(1.05,1.7,1.15,ggreen,3.35,1.95,0,tur).rotation.z=.12;disc(.5,.7,steel,3.55,1.05,.2,tur);
+box(1.5,1.45,3.9,gun,3.8,.55,1.5,tur);box(.5,.3,2.6,dark,3.8,1.42,1.6,tur);cyl(.3,4.4,dark,3.8,.62,5.2,tur,'x');box(.56,.56,.85,steel,3.8,.62,7.25,tur);cyl(.1,2.2,steel,3.28,.02,3.3,tur,'x');
+disc(.62,.7,ggreen,3.8,.5,-1.15,tur);box(.3,.18,1.2,dark,3.8,.98,-.25,tur).rotation.x=.3;box(.5,.12,.06,amber,3.8,1.32,3.55,tur);
+disc(.55,.7,dark,-2.5,2.85,0,tur);box(.85,1.5,.95,ggreen,-3.15,2,0,tur).rotation.z=-.1;disc(.42,.6,steel,-3.3,1.2,.1,tur);
+box(.95,1.3,1.1,gun,-3.45,.45,.15,tur);for(const kx of [-1,0,1])box(.22,.7,.22,dark,-3.45+kx*.3,-.35,.35,tur).rotation.x=.25;
+box(.3,2.7,2.3,olive,-4.18,1.15,.2,tur).rotation.z=.1;box(.18,2,1.7,ggreen,-4.42,1.15,.2,tur).rotation.z=.1;
+box(.7,.5,.7,dark,-1.55,3.28,-.7,tur);box(.85,.45,.95,gun,-1.55,3.72,-.7,tur);for(const bd of [-.2,.2])cyl(.07,.9,dark,-1.55+bd,3.72,.1,tur,'x');box(.24,.08,.05,eye,-1.55,3.84,-.2,tur);
+box(.8,.35,.8,dark,.35,3.32,.35,tur);box(.95,.5,1,gun,.35,3.72,.4,tur);box(.6,.09,.06,eye,.35,3.8,.92,tur);box(.12,.07,.06,amber,.05,3.64,.92,tur);box(.12,.07,.06,amber,.65,3.64,.92,tur);cyl(.07,.5,steel,.78,4.12,.2,tur);
+const dome=new THREE.Mesh(new THREE.SphereGeometry(.22,8,6),gun);dome.position.set(-.05,3.95,.15);tur.add(dome);
+box(.7,2.4,.5,dark,0,2,-1.55,tur);box(1.5,2.2,.22,dark,-1.35,2.1,-1.78,tur).rotation.y=.15;for(let k2=0;k2<5;k2++)box(.16,1.9,.5,steel,-1.95+k2*.3,2.1,-1.98,tur);
+cyl(.68,2.4,gun,1.55,2,-1.8,tur);cyl(.3,.4,dark,1.55,3.38,-1.8,tur);cyl(.09,1.8,steel,1,1.9,-2.3,tur);cyl(.09,1.8,steel,2.1,1.9,-2.3,tur);
+cyl(.16,1.3,dark,2.32,3.3,-1.5,tur).rotation.z=-.2;cyl(.13,1,dark,2.58,3.12,-1.2,tur).rotation.z=-.35;
+muz.position.set(3.8,.62,7.6)}
+tur.add(muz);bake(core);bake(tur);o.veh=kind;o.giant=K;o.turret=tur;o.muzzle=muz;o.T={...o.T,range:K.range,sp:K.sp,cd:K.cd};const k=POW(),bf=data.stage===10||data.stage===30||data.stage===35?.9:data.stage===40?1.08:1;o.dmg=K.dmg*(isEx()?k*.6:1)*bf;o.max=o.hp=K.hp*(isEx()?k*.45:1)*bf;o.eva=0;o.grd=.1;o.mass=9;o.body.scale.x=4.4;o.bar.position.y=kind==='titan'?11.5:6.8;o.bar.scale.set(4*o.bar.scale.x,2.5,2.5);o.aoe=3;o.fan=kind==='titan'?6:4;o.pick=null;o.gph=0;
 const b=banner(K.n+' 出現');setTimeout(()=>b.remove(),3200)}
 // 扇状の近接攻撃(予告つき)
-function fanStep(u,fight,dt){const p=u.g.position;if((u.fan-=dt)>0)return;const t=fight.find(e=>flat(p,e.g.position)<12);if(!t)return;u.fan=5.5;const a=Math.atan2(t.g.position.x-p.x,t.g.position.z-p.z),m=new THREE.Mesh(new THREE.RingGeometry(2,12,24,1,-1,2),new THREE.MeshBasicMaterial({color:0xff5010,transparent:true,depthWrite:false,side:THREE.DoubleSide}));m.rotation.set(-Math.PI/2,0,a-Math.PI/2);m.position.set(p.x,hgt(p.x,p.z)+.35,p.z);S.add(m);zones.push({m,p:p.clone(),r:12,a,dmg:30*(isEx()?POW()*.6:1),t:1.1,u})}
+function fanStep(u,fight,dt){const p=u.g.position;if((u.fan-=dt)>0)return;const t=fight.find(e=>flat(p,e.g.position)<12);if(!t)return;u.fan=u.veh==='titan'?8.3:5.5;const a=Math.atan2(t.g.position.x-p.x,t.g.position.z-p.z),m=new THREE.Mesh(new THREE.RingGeometry(2,12,24,1,-1,2),new THREE.MeshBasicMaterial({color:0xff5010,transparent:true,depthWrite:false,side:THREE.DoubleSide}));m.rotation.set(-Math.PI/2,0,a-Math.PI/2);m.position.set(p.x,hgt(p.x,p.z)+.35,p.z);S.add(m);zones.push({m,p:p.clone(),r:12,a,dmg:(u.veh==='titan'?18:30)*(isEx()?POW()*.6:1),t:1.1,u})}
 function giantStep(u,fight,dt){const K=u.giant,v=u.v.length();if(K.huge){fanStep(u,fight,dt);if(v>.2){const was=Math.sin(u.gph);u.gph+=dt*2.4;if(was*Math.sin(u.gph)<0){play('step0',u.g.position,1,.4);quake(u.g.position,.5)}}u.gl.forEach((l,i)=>{const w=v>.2?Math.sin(u.gph+i*Math.PI):0;l.rotation.x=w*.22;l.position.y=5.4+Math.max(0,w)*.4})}if(v>.2&&!K.huge){const was=Math.sin(u.gph*1);if(!K.huge)u.gph+=dt*(K.legs===2?5:3.2);if(was*Math.sin(u.gph)<0){play('step0',u.g.position,K.s>1?1:.6,K.s>1?.55:.8);if(K.s>1)quake(u.g.position,.35)}}
 if(!K.huge)u.gl.forEach((l,i)=>{const lift=v>.2?Math.max(0,Math.sin(u.gph+((i%2)^(i>>1&1))*Math.PI)):0;if(K.legs===2){l.rotation.x=lift*.5*(1)-.1;l.position.y=lift*.3}else{l.position.y=lift*.6*K.s;l.rotation.y=lift*.15*(i%2?1:-1)}});
 if((u.aoe-=dt)<0&&fight.length){u.aoe=K.ai*(.8+Math.random()*.5);const t=fight[Math.random()*fight.length|0],p=t.g.position.clone();const m=new THREE.Mesh(new THREE.RingGeometry(K.r*.86,K.r,32),new THREE.MeshBasicMaterial({color:0xff3020,transparent:true,depthWrite:false,side:THREE.DoubleSide}));m.rotation.x=-Math.PI/2;m.position.set(p.x,hgt(p.x,p.z)+.3,p.z);S.add(m);zones.push({m,p,r:K.r,dmg:K.aoe*POW(),t:1.3,u})}}
@@ -822,7 +856,7 @@ function start(){audio();if(!divRoll||divRoll.stage!==data.stage)divRoll={stage:
 dust.forEach(d=>d.m.visible=false);build(data.stage);units.forEach(u=>u.g.traverse(o=>o.geometry&&o.geometry.userData.merged&&o.geometry.dispose()));squads=[];units=[];shots=[];pops=[];sel=0;paused=false;home();
 const LO=layoutOf(data.stage),SXF=(BX+1)/30,SZF=(BZ+1)/45;data.squads.forEach((q,i)=>{const D=LO.d[i];squad(q,0,D[0]*SXF,D[1]*SZF,i)});isoSquad=LO.div?squads[LO.iso]:null;
 {const spots=[],R1=a=>a[Math.random()*a.length|0];for(let k=0;k<SQ();k++){let v,i=0;const nearSide=gim&&k%3===1;do{v=nearSide?{x:(Math.random()*44-22)*(BX+1)/30,z:(10+Math.random()*16)*(BZ+1)/45}:{x:(Math.random()*44-22)*(BX+1)/30,z:(-4-Math.random()*36)*(BZ+1)/45}}while(++i<200&&(WALLS.some(o=>Math.hypot(v.x-o.x,v.z-o.z)<o.r+4)||spots.some(o=>Math.hypot(v.x-o.x,v.z-o.z)<10)||(LO.div&&Math.hypot(v.x-LO.d[LO.iso][0]*SXF,v.z-LO.d[LO.iso][1]*SZF)<17)||(nearSide&&(LO.d.some(d=>Math.hypot(v.x-d[0]*SXF,v.z-d[1]*SZF)<13)||Math.hypot(v.x-gim.sw.x,v.z-gim.sw.z)<8))));spots.push(v)
-const mem=[0,1,2].map(()=>Math.random()<.4?(Math.random()<.5?{t:1,veh:'tank'}:{t:2,veh:'apc'}):{t:R1([0,1,2,4])});mem[0]={t:R1([0,4])};let M=mem;const big=huge()?1:data.stage>20?Math.min(3,(data.stage-20)>>2):0;if(k<big)M=[{t:1,giant:huge()?(data.stage===20?'titan':'behemoth'):k%2?'behemoth':'titan'}];else if(k===1&&data.stage>1&&!huge())M=[{t:1,giant:R1(['scorp','hound'])},mem[0]];squad(M,1,v.x,v.z,0)}}
+const mem=[0,1,2].map(()=>Math.random()<.4?(Math.random()<.5?{t:1,veh:'tank'}:{t:2,veh:'apc'}):{t:R1([0,1,2,4])});mem[0]={t:R1([0,4])};let M=mem;const big=huge()?1:data.stage>20?Math.min(3,(data.stage-20)>>2):0;if(k<big)M=[{t:1,giant:huge()?((data.stage===20||data.stage===40)?'titan':'behemoth'):k%2?'behemoth':'titan'}];else if(k===1&&data.stage>1&&!huge())M=[{t:1,giant:R1(['scorp','hound'])},mem[0]];squad(M,1,v.x,v.z,0)}}
 if(!data.pol)data.pol=[0,0,0];squads.filter(q=>!q.team).forEach((q,i)=>q.pol=data.pol[i]);
 setupMission();units.forEach(u=>{const p=u.g.position;fix(p);fix(p);p.y=hgt(p.x,p.z)});
 {const q1=squads.find(q=>!q.team);if(q1&&q1.units.length){let cx=0,cz=0;q1.units.forEach(u=>{cx+=u.g.position.x;cz+=u.g.position.z});look.set(Math.max(-BX-1,Math.min(BX+1,cx/q1.units.length)),0,Math.max(-BZ-1,Math.min(BZ+1,cz/q1.units.length)));cam()}}
@@ -1036,7 +1070,7 @@ const UQ={'アキヤマ':['烈火撃',{a:5,g:5},'近接武器の威力が1.8倍�
 const meets=(d,n)=>Object.entries(UQ[n][1]).every(([k,v])=>lv(d[k])>=v),has=(u,n)=>!u.q.team&&u.name===n&&meets(u.d,n);
 // ===== 作戦の種類・ストーリー・敵エース =====
 const MTS=['kill','kill','defend','kill','boss','escort','kill','time','defend','boss','kill','escort','time','kill','boss','defend','escort','time','kill','boss'],mtype=n=>n<=20?(MTS[n-1]||'kill'):['kill','defend','escort','time','boss'][(n-21)%5];
-const huge=()=>data.stage===10||data.stage===20||data.stage===40,SQ=()=>huge()?2:data.stage<=20?Math.min(5,3+((data.stage-2)/5|0)):Math.min(5,3+(((data.stage-20)-1)>>1));
+const huge=()=>data.stage===10||data.stage===20||data.stage===40,SQ=()=>huge()?(data.stage===20||data.stage===40?1:2):data.stage<=20?Math.min(5,3+((data.stage-2)/5|0)):Math.min(5,3+(((data.stage-20)-1)>>1));
 const MN={kill:['殲滅戦','敵BTを全機撃破せよ。'],defend:['拠点防衛','自軍後方の通信拠点を守り抜け。耐え切るか敵を全滅させれば勝利。'],boss:['エース討伐','敵エースBTを含む部隊を全滅させよ。'],escort:['車両護衛','補給車両を敵陣の奥まで護衛せよ。味方が近くにいないと車両は止まる。'],time:['時間制限','敵の増援が来る前に、制限時間内で敵BTを全機撃破せよ。']};
 const ACE=['黒鴉（クロガラス）','鉄仮面のヴォルフ','紅蓮のイグニス'],ACECOL={'黒鴉（クロガラス）':0x17181c,'鉄仮面のヴォルフ':0x62666b,'紅蓮のイグニス':0xb01e24};
 // [話者番号(-1は司令部), セリフ]
@@ -1074,7 +1108,7 @@ function setupMission(){if(obj){S.remove(obj.g);obj=null}mt=0;mode=mtype(data.st
 if(mode==='defend'||mode==='escort'){const g=new THREE.Group(),z=(mode==='defend'?30:36)*ZF(),max=((mode==='defend'?650:900)+40*data.stage)*(mode==='escort'&&(data.stage===33||data.stage===38)?1.4:1);
 if(mode==='defend'){box(4,2,3,L(0x596350),0,1,0,g);box(.3,5,.3,L(0x8d969c),1,4,0,g);box(2,1.2,.2,L(0xc3cad2),1,6,0,g)}else{box(2.4,1.3,5,L(0x6b7048),0,1.3,0,g);box(2.3,1.2,1.5,L(0x4f5436),0,2.4,-1.6,g);for(const x of [-1.3,1.3])for(const w of [-1.7,0,1.7])box(.5,.9,.9,L(0x1d1f20),x,.45,w,g)}
 g.position.set(mode==='defend'?0:3,0,z);g.position.y=hgt(g.position.x,z);S.add(g);obj={g,hp:max,max};if(mode==='escort')obj.path=route(g.position,new THREE.Vector3(0,0,-36*ZF()));else{solids.push({x:0,z,r:2.2});WALLS=rocks.concat(solids)}}
-if(mode==='boss'){const u=units.filter(u=>u.q.team&&!u.veh).sort((a,b)=>a.g.position.z-b.g.position.z)[0];
+if(mode==='boss'&&data.stage!==20&&data.stage!==40){const u=units.filter(u=>u.q.team&&!u.veh).sort((a,b)=>a.g.position.z-b.g.position.z)[0];
 {const q=u.q;let x=0,i=0;do{x=Math.random()*40-20}while(++i<100&&blocked({x,z:-39*ZF()}));const dx=x-u.g.position.x,dz=-39*ZF()-u.g.position.z;q.units.forEach(e=>{e.g.position.x+=dx;e.g.position.z+=dz});q.goal.set(x,0,-39*ZF())}u.boss=ACE[(data.stage/3-1|0)%3];const ac=ACECOL[u.boss];if(ac!=null&&u.hull){u.hull.color.setHex(ac);u.sub.color.setHex(new THREE.Color(ac).multiplyScalar(.55).getHex())}const bf2=data.stage===10||data.stage===30||data.stage===35?.9:data.stage===40?1.08:1;u.hp=u.max*=3.2*bf2;u.dmg*=1.35*bf2;u.eva+=.12;u.g.scale.setScalar(1.35);const r=new THREE.Mesh(new THREE.TorusGeometry(1.7,.09,6,32),B(0xffc23d));r.rotation.x=Math.PI/2;r.position.y=.2;u.g.add(r);const b=banner('敵エース '+u.boss);setTimeout(()=>b.remove(),2600)}}
 function missionStep(dt){if(btbFight){mt+=dt;const leftB=units.filter(u=>u.q.team&&u.hp>0).length,mineB=units.filter(u=>!u.q.team&&u.hp>0);$('top').textContent=noteT>0?note:'BTB ランク'+BTBR[btbFight.rank].n+'｜1vs1　敵残存 '+leftB+'機';if(!mineB.length)finish(false);else if(!leftB)finish(true);return}mt+=dt;const TLIM=data.stage===18?156:data.stage>20&&data.stage<=40&&(data.stage-21)%5===3?162.5:130;const left=units.filter(u=>u.q.team&&u.hp>0).length,mine=units.filter(u=>!u.q.team&&u.hp>0);
 if(mode==='escort'&&mine.some(u=>flat(u.g.position,obj.g.position)<15)){const p=obj.g.position,t=obj.path[0];if(t){const dx=t.x-p.x,dz=t.z-p.z,l=Math.hypot(dx,dz);if(l<.5)obj.path.shift();else{p.x+=dx/l*1.25*dt;p.z+=dz/l*1.25*dt;obj.g.rotation.y=Math.atan2(-dx,-dz)}}p.y=hgt(p.x,p.z)}
