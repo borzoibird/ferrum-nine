@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <link rel="apple-touch-icon" href="icon.png"><link rel="icon" type="image/png" href="icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="FERRUM NINE"><meta name="theme-color" content="#12241a"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>鉄庭戦線</title>
+<title>FERRUM NINE</title>
 <meta name="claude:search" content="3機編成の小隊3つを編成して指揮するリアルタイム戦術ロボットゲーム。経路を指示して戦い、機体は戦いから学習してステージごとに成長する。">
 <style>
 :root{color-scheme:light dark;--bg:#1d2a24;--ink:#e8f0e4;--panel:#2c3d34;--sel:#f2c14e}
@@ -583,7 +583,8 @@ const MW=[['パイルバンカー','stab',1,1,'m_pile',0,'手の甲の杭を打�
 MW.slice(0,9).forEach(m=>MW.push({...m,n:m.n+'・改',dmg:m.dmg*1.25,w:m.w*.92,desc:'改良型。'+m.desc}));
 const ARMY=[['紫紺',0x4d3b58],['赤錆',0x80362a],['砂漠迷彩',0x94793f],['群青',0x2c4566],['漆黒',0x2a2c30],['白銀',0x9aa1a8],['深緑',0x3f5c38]];
 const army=()=>ARMY[(data.stage-1)%ARMY.length],shade=(c,k)=>new THREE.Color(c).multiplyScalar(k).getHex(),muted=c=>{const h={};c.getHSL(h);c.setHSL(h.h,h.s*.45,h.l);return c.getHex()};
-const COL=['#3d9be9','#f2c14e','#58d6b0'],KEY='tetsuniwa-v1';
+const COL=['#3d9be9','#f2c14e','#58d6b0'],KEY='ferrum-nine-v1';
+try{if(!localStorage.getItem(KEY)){const oldSave=localStorage.getItem('tetsuniwa-v1');if(oldSave)localStorage.setItem(KEY,oldSave)}}catch(e){}
 const fresh=()=>{const s={stage:1,mode:'story',st:{story:1,ex:1},swapped:true,btb:0,btbV2:2,squads:[0,1,2].map(t=>[0,1,2].map(()=>({t,a:0,e:0,g:0})))};s.squads[0][2].t=3;s.squads[1][0].t=3;s.squads[2][2].t=3;return s};
 let data=fresh();
 try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.squads)data=d}catch(e){}
@@ -756,9 +757,97 @@ const per=PER[q.team?Math.random()*3|0:PERS[q.n*3+i]];off.x+=(Math.random()-.5)*
 const o={g,q,T,d:u,per,arm,gun,stake,mw,muzzle,hull,sub,hitAt:0,mel:null,mcd:0,name:q.team?'':NAMES[q.n*3+i],key:'',wait:0,move:2+Math.random()*3,side:null,clock:Math.random()*20,last:null,pel,roll:0,dustT:0,body,legs,jet,head,v:new THREE.Vector3(),rc:0,ph:0,sq:0,sv:0,pit:0,lag:0,lean:0,sway:0,rcP:0,rcV:0,tvx:0,tvz:0,stride:0,act:null,mass:[1.2,1.5,.8,1.2,1.1][t],tn:2+Math.random()*4,taunt:0,healT:0,healing:false,kx:0,kz:0,tx:0,tz:0,cv:null,cvT:0,slow:0,spT:6+Math.random()*8,burst:0,mark:0,chgT:0,chgTg:null,chgB:0,retreated:false,endured:false,bar,off,max,hp:max,dmg:T.dmg*(q.team?.65*k:1+.05*lv(u.a)),eva:T.eva+(q.team?.01*Math.min(20,data.stage):.025*lv(u.e)),grd:T.grd+(q.team?.01*Math.min(20,data.stage):.03*lv(u.g)),cd:Math.random()*1.5};o.ph=Math.random()*6;
 if(u.veh)vehicle(o,u.veh);if(u.giant)giant(o,u.giant);if(q.team)o.esk=data.stage<=5?0:data.stage<=10?3:data.stage<=15?6:data.stage<=20?10:Math.min(30,10+((data.stage-20)*.75|0));
 q.units.push(o);units.push(o)}
+/* テュポーン / テュポーン改 / ハウンドの新モデル(three r128)
+   使い方: buildTitan(o, kai, mats) / buildHound(o, mats)
+   mats = {paint, plate, dark, steel, eye, red}  塗装は本体の paint(色) で作る
+   寸法は試作の単位で書き、k倍して出力する */
+(function(){
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+function kit(k){
+  const grp=(parent,x,y,z,pa=[0,0,0])=>{const g=new THREE.Group();g.userData.at=[x,y,z];g.position.set((x-pa[0])*k,(y-pa[1])*k,(z-pa[2])*k);parent.add(g);return g};
+  const sub=(p,x,y,z)=>grp(p,x,y,z,p.userData.at);
+  const add=(g,geo,m,x=0,y=0,z=0)=>{const a=g.userData.at,o=new THREE.Mesh(geo,m);geo.scale(k,k,k);o.position.set((x-a[0])*k,(y-a[1])*k,(z-a[2])*k);o.castShadow=o.receiveShadow=true;g.add(o);return o};
+  const box=(g,w,h,d,m,x,y,z)=>add(g,new THREE.BoxGeometry(w,h,d),m,x,y,z);
+  const side=(g,pts,w,m,x)=>{const b=.07,s=new THREE.Shape(pts.map(p=>new THREE.Vector2(p[0],p[1]))),geo=new THREE.ExtrudeGeometry(s,{depth:w-2*b,bevelThickness:b,bevelSize:b,bevelOffset:-b,bevelSegments:1}),u=geo.attributes.uv;
+    for(let i=0;i<u.count;i++)u.setXY(i,u.getX(i)*.6,u.getY(i)*.6);geo.rotateY(-Math.PI/2);geo.translate(w/2-b,0,0);return add(g,geo,m,x)};
+  const rod=(g,a,b,r,m)=>{const d=b.clone().sub(a),c=a.clone().addScaledVector(d,.5),o=add(g,new THREE.CylinderGeometry(r,r,d.length(),10),m,c.x,c.y,c.z);o.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());return o};
+  const piston=(g,a,b,r,M)=>{rod(g,a,a.clone().lerp(b,.6),r,M.dark);rod(g,a.clone().lerp(b,.5),b,r*.55,M.steel)};
+  const pipe=(g,p,r,m)=>{const a=g.userData.at,geo=new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p.map(q=>V(q[0]-a[0],q[1]-a[1],q[2]-a[2]))),20,r,8);add(g,geo,m,a[0],a[1],a[2])};
+  const point=(g,x,y,z)=>{const o=new THREE.Object3D(),a=g.userData.at;o.position.set((x-a[0])*k,(y-a[1])*k,(z-a[2])*k);g.add(o);return o};
+  return{grp,sub,box,side,rod,piston,pipe,point};
+}
+// 脚: 股→膝→足首の3グループ。回転0が下の立ち姿勢
+function leg(K3,root,s,c,M){
+  const{grp,sub,side,rod,piston}=K3,x=s*c.x,H=V(x,c.h,0),K=V(x,c.h*.55,c.kz),A=V(x,.45,c.az),w=c.w;
+  const h=grp(root,x,c.h,0),kn=sub(h,x,K.y,K.z),an=sub(kn,x,A.y,A.z);
+  for(const[g,a,b,f,m]of[[h,H,K,1,M.paint],[kn,K,A,1.15,M.plate]]){
+    rod(g,a,b,w*(f>1?.27:.3),M.dark);
+    const d=b.clone().sub(a),len=d.length()*.39,cen=a.clone().addScaledVector(d,.5),q=w*.55*f;
+    const geoM=side(g,[[-q,-len],[q*1.1,-len],[q,len*.6],[q*.5,len],[-q,len*.8]],w,m,x);
+    const at=g.userData.at,k=c.k;geoM.position.set((cen.x-at[0])*k,(cen.y-at[1])*k,(cen.z-at[2])*k);geoM.quaternion.setFromUnitVectors(V(0,f>1?1:(d.y<0?-1:1),0),d.normalize())}
+  const off=V(s*w*.62,0,0);piston(h,H.clone().add(off),A.clone().lerp(K,.45).add(off),w*.13,M);
+  piston(kn,K.clone().add(V(0,0,-w*.8)),A.clone().add(V(0,.1,-w*.45)),w*.14,M);
+  for(const[p,g]of[[H,h],[K,kn],[A,an]])rod(g,p.clone().add(V(-w*.62,0,0)),p.clone().add(V(w*.62,0,0)),w*.3,M.steel);
+  const f=c.az;side(an,[[f-w*.9,0],[f+w*1.5,0],[f+w*1.3,.25],[f+w*.4,.55],[f-w*.7,.55]],w*1.35,M.dark,x);
+  side(an,[[f+w*.6,.24],[f+w*1.55,.06],[f+w*1.55,.3],[f+w*.7,.55]],w*1.45,M.plate,x);
+  const L=(p,q)=>Math.hypot(q.y-p.y,q.z-p.z)*c.k,ang=(p,q)=>Math.atan2(q.z-p.z,q.y-p.y);
+  h.userData.rest={L1:L(H,K),L2:L(K,A),a1:ang(H,K),a2:ang(K,A),hipY:c.h*c.k,ankleY:.45*c.k};
+  return{h,k:kn,a:an};
+}
+window.buildTitan=function(o,kai,M){
+  const k=1.8,K3=kit(k),{grp,sub,box,side,rod,piston,pipe,point}=K3,g=o.g;
+  if(kai)M=Object.assign({},M,{paint:M.paintKai||M.paint,plate:M.plateKai||M.plate});
+  o.tlegs=[-1,1].map(s=>leg(K3,g,s,{x:1.35,h:3,kz:.35,az:-.1,w:1.05,k},M));
+  const core=grp(g,0,3,0),tur=grp(g,0,3,0),P=M.paint,Q=M.plate,D=M.dark;
+  box(core,2.4,.8,1.4,D,0,3.05,0);side(core,[[-.7,2.6],[.9,2.6],[.85,3.3],[-.7,3.3]],1.2,Q,0);
+  side(tur,[[-1.5,3.5],[1.2,3.5],[1.85,4.3],[1,5.4],[-1.4,5.5],[-1.9,4.4]],3,P,0);
+  side(tur,[[1,3.8],[1.95,4.3],[1.25,5.1],[1.05,5]],1.7,Q,0);
+  const hd=sub(tur,0,5.35,.8);box(hd,.7,.4,.5,D,0,5.55,.8);box(hd,.45,.1,.05,M.eye,0,5.58,1.07);
+  for(const s of[-1,1]){side(tur,[[-1.2,4.4],[1,4.4],[1.25,5],[.6,5.8],[-1.1,5.8]],1.3,Q,s*2.3);
+    rod(tur,V(s*.8,5.3,-1.6),V(s*.8,6.3,-1.7),.3,D);for(let i=0;i<3;i++)pipe(tur,[[s*(.3+i*.3),3.3,-.8],[s*(.6+i*.35),3.9,-2.1],[s*(.4+i*.3),4.8,-1.8]],.11,D);
+    for(let i=0;i<4;i++)box(tur,.07,.07,.07,M.steel,s*2.3-.4+i*.27,5.4,1.02)}
+  const armR=sub(tur,2.3,3.3,.5);
+  rod(armR,V(2.3,4.6,0),V(2.6,3.4,.2),.4,D);piston(armR,V(1.8,4.4,.7),V(2.6,3.5,.6),.16,M);
+  box(armR,1.4,1.4,1.68,P,2.75,3.3,.5);rod(armR,V(2.75,3.3,.5),V(2.75,3.3,3.9),.28,D);rod(armR,V(2.75,3.3,.5),V(2.75,3.3,2.37),.45,Q);rod(armR,V(2.75,3.3,3.6),V(2.75,3.3,3.9),.48,D);
+  const armL=sub(tur,-2.4,3.3,.3);
+  rod(armL,V(-2.3,4.6,0),V(-2.6,3.4,.2),.4,D);piston(armL,V(-1.8,4.4,.7),V(-2.6,3.5,.6),.16,M);box(armL,1.2,1.2,1.6,P,-2.75,3.3,.5);
+  const gat=sub(armL,-2.75,3.3,0);
+  for(let i=0;i<6;i++){const a=i*Math.PI/3,x=-2.75+Math.cos(a)*.34,y=3.3+Math.sin(a)*.34;rod(gat,V(x,y,1.2),V(x,y,3.3),.11,D)}
+  rod(gat,V(-2.75,3.3,2.7),V(-2.75,3.3,2.95),.52,M.steel);
+  if(kai){
+    for(let i=0;i<3;i++)side(tur,[[1.45,3.75+i*.4],[2.15-i*.16,4+i*.4],[1.95-i*.16,4.34+i*.4],[1.4,4.2+i*.4]],2.3-i*.25,Q,0);
+    for(const s of[-1,1]){side(tur,[[-1.35,5],[1.1,5],[1.3,5.3],[.7,6.25],[-1.2,6.25]],.45,P,s*3.05);box(tur,.5,.1,1.6,M.red,s*2.3,5.88,-.2);
+      side(core,[[.9,2.1],[1.45,2.2],[1.2,3.4],[.8,3.4]],.95,Q,s*.72);side(core,[[-1,2.2],[.5,2.3],[.4,3.4],[-.9,3.4]],.25,P,s*1.95)}
+    box(tur,2.6,1.3,.9,Q,0,5.1,-2);box(tur,1.6,.35,1.6,P,0,5.65,-.6);
+    const tubes=sub(tur,0,5.8,-1.8);for(const x of[-.8,0,.8]){rod(tubes,V(x,5.6,-1.9),V(x,7.5,-1.5),.27,D);rod(tubes,V(x,7.2,-1.56),V(x,7.55,-1.49),.34,M.steel)}
+    o.tubes=tubes;o.tubeTips=[-.8,0,.8].map(x=>point(tubes,x,7.55,-1.49));
+  }
+  Object.assign(o,{core,turret:tur,turBaseY:tur.position.y,hd,armR,armL,gat,muzzle:point(armR,2.75,3.3,3.9),muzzleL:point(armL,-2.75,3.3,3.3)});
+};
+window.buildHound=function(o,M){
+  const k=1.15,K3=kit(k),{grp,box,side,rod,pipe,point}=K3,g=o.g;
+  o.hlegs=[-1,1].map(s=>leg(K3,g,s,{x:.7,h:1.9,kz:-.75,az:.1,w:.45,k},M));
+  o.gl=o.hlegs.map(l=>l.h);
+  const core=grp(g,0,1.9,0),tur=grp(g,0,2.85,-.3);
+  side(core,[[-1.1,1.75],[.7,1.7],[1.7,2.15],[1.5,2.55],[.3,2.85],[-1.2,2.7]],1.25,M.paint,0);box(core,.5,.1,.06,M.eye,0,2.25,1.72);
+  for(const s of[-1,1]){side(core,[[-.9,2],[.5,2],[.7,2.4],[-.7,2.6]],.25,M.plate,s*.78);pipe(core,[[s*.3,2.7,-1],[s*.55,2.4,-1.5],[s*.45,1.8,-1]],.1,M.dark)}
+  rod(tur,V(0,2.7,-.3),V(0,3.05,-.3),.45,M.steel);
+  side(tur,[[-.95,3],[.35,3],[.6,3.25],[.2,3.6],[-.85,3.6]],.95,M.paint,0);box(tur,.3,.1,.06,M.eye,.2,3.34,.54);
+  box(tur,.65,.65,.78,M.paint,0,3.3,.3);rod(tur,V(0,3.3,.3),V(0,3.3,2.7),.13,M.dark);rod(tur,V(0,3.3,.3),V(0,3.3,1.62),.21,M.plate);rod(tur,V(0,3.3,2.4),V(0,3.3,2.7),.22,M.dark);
+  Object.assign(o,{core,turret:tur,muzzle:point(tur,0,3.3,2.7)});
+};
+})();
 // 大型・中型兵器。hp/威力/射撃間隔/射程/速度、範囲攻撃の威力/半径/間隔
 const GK={arachne:{n:'大型四脚兵器「アラクネ」',hp:320,dmg:20,cd:3.3,range:17,sp:1.3,legs:4,s:1.6,aoe:7,r:4.2,ai:7},scorp:{n:'六脚自律砲台「スコルプ」',hp:170,dmg:13,cd:2.6,range:15,sp:1.9,legs:6,s:.85,aoe:5,r:3.2,ai:8},hound:{n:'無人逆関節機「ハウンド」',hp:150,dmg:9,cd:1.5,range:13,sp:3,legs:2,s:1,aoe:4,r:3,ai:7.5}};
 function giant(o,kind){const K=GK[kind];if(K.huge)return titan(o,kind);const g=o.g,c=army()[1],hull=L(c),sub=L(shade(c,.6)),dark=L(0x25292c),steel=L(0x8d969c),eye=B(0xff3020),S0=K.s;[o.body,o.pel,...o.legs.map(l=>l.hip)].forEach(x=>g.remove(x));
+if(kind==='hound'){tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+const P=c=>new THREE.MeshStandardMaterial({color:c,map:tex,metalness:0,roughness:.97,bumpMap:tex,bumpScale:.03});
+const M={paint:P(c),plate:P(shade(c,.75)),dark:L(0x25292c),steel:L(0x8d969c),eye:B(0xff3020),red:L(0x8a2a1c)};
+buildHound(o,M);
+o.hlegs.forEach(l=>{bake(l.h);bake(l.k);bake(l.a)});bake(o.core);bake(o.turret);
+o.veh=kind;o.giant=K;o.T={...o.T,range:K.range,sp:K.sp,cd:K.cd};o.dmg=K.dmg*POW();o.max=o.hp=K.hp*POW();o.eva=0;o.grd=.1;o.mass=2.5;o.body.scale.x=1.8;o.bar.position.y=4.4;o.bar.scale.y=o.bar.scale.z=1.6;o.aoe=4;o.pick=null;o.gph=0;
+const b=banner(K.n+' 出現');setTimeout(()=>b.remove(),2600);return}
+
 const core=new THREE.Group(),tur=new THREE.Group(),muz=new THREE.Object3D(),H=kind==='hound'?2.2*S0:1.7*S0;g.add(core,tur);
 box(2.4*S0,.8*S0,2.8*S0,hull,0,H,0,core);box(1.8*S0,.4*S0,2.2*S0,dark,0,H-.55*S0,0,core);box(1.5*S0,.5*S0,1*S0,sub,0,H+.2*S0,-1.5*S0,core);for(const d of [-1,1])for(let k=0;k<4;k++)box(.18*S0,.12*S0,.4*S0,steel,d*1.25*S0,H,-1*S0+k*.65*S0,core);
 tur.position.y=H+.4*S0;box(1.7*S0,.75*S0,1.6*S0,hull,0,.4*S0,0,tur);box(.9*S0,.3*S0,.2*S0,sub,0,.55*S0,.85*S0,tur);box(.5*S0,.12*S0,.05,eye,0,.55*S0,.97*S0,tur);
@@ -772,8 +861,9 @@ bake(lg);o.gl.push(lg)}
 o.veh=kind;o.giant=K;o.turret=tur;o.muzzle=muz;o.T={...o.T,range:K.range,sp:K.sp,cd:K.cd};o.dmg=K.dmg*POW();o.max=o.hp=K.hp*POW();o.eva=0;o.grd=.1;o.mass=kind==='arachne'?4:2.5;o.body.scale.x=kind==='arachne'?2.6:1.8;o.bar.position.y=H+2.2*S0;o.bar.scale.y=o.bar.scale.z=1.6;o.aoe=4;o.pick=null;o.gph=0;
 const b=banner(K.n+' 出現');setTimeout(()=>b.remove(),2600)}
 // 範囲攻撃: 着弾地点を予告してから爆撃
-let zones=[];
-function zoneStep(dt){for(let i=zones.length-1;i>=0;i--){const z=zones[i];z.t-=dt;z.m.material.opacity=.35+.4*Math.abs(Math.sin(z.t*9));if(z.t>0)continue;S.remove(z.m);zones.splice(i,1);
+let zones=[],salvoFx=[];
+function zoneStep(dt){for(let i=salvoFx.length-1;i>=0;i--){const s=salvoFx[i];s.t+=dt;const q=Math.min(1,s.t/1.3);s.m.position.lerpVectors(s.from,s.to,q);s.m.position.y+=Math.sin(q*Math.PI)*4.5;if(q>=1){S.remove(s.m);salvoFx.splice(i,1)}}
+for(let i=zones.length-1;i>=0;i--){const z=zones[i];z.t-=dt;z.m.material.opacity=.35+.4*Math.abs(Math.sin(z.t*9));if(z.t>0)continue;S.remove(z.m);zones.splice(i,1);
 if(z.a!=null){play('smash',z.p,1,.6);quake(z.p,.9);for(const e of units)if(e.hp>0&&!e.q.team&&flat(e.g.position,z.p)<z.r){const d=Math.atan2(e.g.position.x-z.p.x,e.g.position.z-z.p.z)-z.a;if(Math.abs(Math.atan2(Math.sin(d),Math.cos(d)))<1){explodeSmall(e.g.position);land({u:{...z.u,src:z.u,dmg:z.dmg},target:e})}}continue}
 for(let k=0;k<5;k++){const q=z.p.clone();q.x+=(Math.random()-.5)*z.r*1.4;q.z+=(Math.random()-.5)*z.r*1.4;q.y=hgt(q.x,q.z);zap(q.clone().setY(q.y+14),q,.09,0xff9030,.25,0);explodeSmall(q)}play('boom',z.p,.8);quake(z.p,.6);
 for(const e of units)if(e.hp>0&&!e.q.team&&flat(e.g.position,z.p)<z.r)land({u:{...z.u,src:z.u,dmg:z.dmg},target:e})}}
@@ -788,73 +878,14 @@ const core=new THREE.Group(),tur=new THREE.Group(),muz=new THREE.Object3D();g.ad
 const turret=(x,y,z,k,p)=>{box(1.2*k,.6*k,1.3*k,sub,x,y,z,p);for(const d of [-.25,.25])box(.18*k,.18*k,1.8*k,dark,x+d*k,y,z+1.3*k,p);box(.3*k,.12*k,.06,eye,x,y+.2*k,z+.68*k,p)};
 if(kind==='behemoth'){box(6,1.6,9,hull,0,1.9,0,core);box(5,.8,7,sub,0,3,-.3,core);for(const d of [-1,1]){box(1.6,1.6,9.6,dark,d*3.7,.85,0,core);box(1.9,.3,9.2,hull,d*3.7,1.8,0,core);for(let k=0;k<7;k++)box(1.75,1,.5,steel,d*3.7,.7,-3.9+k*1.3,core);turret(d*2.2,3.7,-3,1,core);turret(d*2.3,3.6,2.4,.9,core);for(let k=0;k<3;k++)box(.5,1.8,.5,dark,d*(.6+k*.5),4,-4.2,core)}
 tur.position.set(0,3.4,.3);box(3.4,1.5,3.6,hull,0,.7,0,tur);box(1.8,.7,1.6,sub,0,1.8,-.4,tur);for(const d of [-.6,.6]){box(.55,.55,5.5,dark,d,.7,4,tur);box(.8,.8,.7,steel,d,.7,6.6,tur)}box(1.4,.3,.1,eye,0,1.9,.45,tur);muz.position.set(0,.7,7)}
-else{const H=5.4,kai=kind==='titanKai',paintT=c=>new THREE.MeshStandardMaterial({color:c,map:tex,metalness:0,roughness:.97,bumpMap:tex,bumpScale:.03}),olive=paintT(kai?0x232527:0x4b4f3a),ggreen=paintT(kai?0x31363a:0x59614f),gun=L(kai?0x1d1f20:0x3b4043),amber=B(0xff9a1e);
-const frust=(rt,rb,h,m,x,y,z,pp)=>{const q=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,4),m);q.position.set(x,y,z);q.rotation.y=Math.PI/4;pp.add(q);return q};
-const cyl=(r,len,mt,x,y,z,pp,ax)=>{const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,8),mt);o.position.set(x,y,z);if(ax)o.rotation[ax]=Math.PI/2;pp.add(o);return o};
-const disc=(r,len,m,x,y,z,pp)=>cyl(r,len,m,x,y,z,pp,'z');
-// 脚は股(lg)-膝(kn)-足首(an)の3関節に分割し、通常機と同じ接地固定+2骨IKで動かす(アニメーションはtitanStep)。
-// 断面スケール1.2で脚部を本体比+20%太くする(股関節の間隔と脚長は変えない)
-o.tlegs=[];
-for(const d of [-1,1]){const lg=new THREE.Group(),hv=d>0;lg.position.set(d*1.9,H,0);g.add(lg);
-const kn=new THREE.Group();kn.position.set(d*.35,-2.75,0);lg.add(kn);
-const an=new THREE.Group();an.position.set(d*.1,-2.2,0);kn.add(an);
-disc(.58,1.15,dark,d*.15,-.05,0,lg);box(1.15,1,1.9,gun,d*.15,-.15,.1,lg);
-box(.34,2.2,.34,dark,d*.35,-1.55,-.55,lg);box(.34,2.2,.34,dark,d*.35,-1.55,.55,lg);
-const th=frust(.5,.4,2.3,hv?olive:ggreen,d*.32,-1.5,.05,lg);th.scale.z=.78;box(hv?1.3:1.05,2,.28,olive,d*.34,-1.45,.72,lg).rotation.x=-.1;
-for(const s of [-1,1])cyl(.08,1.15,steel,d*.35+s*.38,-2.05,.52,lg);
-disc(.52,.95,steel,0,0,0,kn);box(.95,.8,.5,ggreen,0,0,.78,kn).rotation.x=.2;
-box(.4,1.9,.4,dark,d*.05,-1.2,-.5,kn);const sn=frust(.38,.55,2.1,ggreen,d*.07,-1.2,.15,kn);sn.scale.z=.75;box(.9,1.5,.9,gun,d*.07,-1.05,-.78,kn);
-if(kai)box(1.05,1.8,.22,olive,d*.07,-1.15,1.02,kn).rotation.x=.06;
-if(hv){box(.25,2,1.6,olive,d*.67,-1.15,.1,kn)}else for(const s of [-1,1])cyl(.07,1.9,steel,d*(-.25)+s*.3,-1.15,.62,kn);
-disc(.34,.8,dark,0,0,0,an);
-box(hv?2.5:2.1,.5,hv?3.9:3.4,dark,d*.1,-.25,hv?.55:.4,an);box(hv?1.52:1.28,.27,.8,gun,d*.1,-.33,hv?2.38:2.06,an).rotation.x=.16;box(1.8,.6,.9,gun,d*.1,-.17,-1.55,an);
-if(hv)box(.5,.4,2.6,gun,d*.85,-.27,.2,an);
-lg.scale.set(1.2,1,1.2);
-bake(lg);bake(kn);bake(an);o.tlegs.push({h:lg,k:kn,a:an})}
-box(4.9,1.05,2.7,dark,0,5.58,.1,core);box(3.6,.4,2,gun,0,6.05,-.2,core);
-for(const d of [-1,1]){box(1.25,1.35,2.5,gun,d*2.15,5.5,.1,core);disc(.62,.5,steel,d*2.82,5.5,.1,core);box(.4,1.5,1.1,dark,d*2.62,4.8,-1.15,core).rotation.z=d*.35;box(.22,.95,1.6,ggreen,d*2.58,4.92,.35,core).rotation.z=d*-.14;for(const s of [-1,1])cyl(.1,1.3,steel,d*1.55,5.15,s*.85,core)}
-for(const kx of [-1,0,1])box(1.35,.95,.22,olive,kx*1.45,4.95,1.52,core).rotation.x=.35;
-box(3.4,.9,.22,ggreen,0,5,-1.48,core).rotation.x=-.3;box(.5,.14,.06,amber,0,5.62,1.48,core);
-tur.position.set(0,H+.8,0);
-box(2.7,.8,1.95,dark,0,.45,0,tur);box(1.7,.6,.2,gun,0,.5,1.06,tur).rotation.x=.15;for(const d of [-1,1]){box(.22,.65,1.5,ggreen,d*1.44,.45,0,tur);cyl(.12,1,steel,d*.95,.05,.72,tur);cyl(.12,1,steel,d*.95,.05,-.72,tur)}
-box(3.5,2.3,2.5,dark,0,2,-.1,tur);const ch=frust(1.45,1.85,2.3,olive,0,2.05,0,tur);ch.scale.set(1.18,1,.82);
-box(.85,.85,.25,red,0,2.15,1.12,tur);box(2.9,1.85,.3,ggreen,-.35,2.15,1.3,tur).rotation.x=-.3;box(2.1,1.05,.24,gun,.3,1.3,1.4,tur).rotation.x=-.3;
-for(let k2=0;k2<3;k2++)box(.15,.12,1.1,dark,-1.82,2.55-k2*.32,.3,tur);
-for(const d of [-1,1])box(1.3,.8,1.4,dark,d*1.95,2.75,0,tur);
-disc(.72,.8,dark,2.6,2.9,0,tur);box(1.5,.5,.9,gun,2,3.32,-.3,tur).rotation.z=-.25;box(.45,1.3,.8,dark,2.78,2.2,-.5,tur);
-box(1.05,1.7,1.15,ggreen,3.35,1.95,0,tur).rotation.z=.12;disc(.5,.7,steel,3.55,1.05,.2,tur);
-// 右腕=主砲: 砲基部をピボットにした独立グループにし、標的/着弾点へ俯仰させる(titanStepで駆動)。砲身長4.4は左腕ガトリングと同一
-const armR=new THREE.Group();armR.position.set(3.8,.62,3);tur.add(armR);
-box(1.5,1.45,3.9,gun,0,-.07,-1.5,armR);box(.5,.3,2.6,dark,0,.8,-1.4,armR);cyl(.3,4.4,dark,0,0,2.2,armR,'x');box(.56,.56,.85,steel,0,0,4.25,armR);cyl(.1,2.2,steel,-.52,-.6,.3,armR,'x');
-if(kai)box(1.7,.45,2.4,olive,0,1.02,-1.3,armR);
-muz.position.set(0,0,4.6);armR.add(muz);bake(armR);o.armR=armR;
-disc(.62,.7,ggreen,3.8,.5,-1.15,tur);box(.3,.18,1.2,dark,3.8,.98,-.25,tur).rotation.x=.3;box(.5,.12,.06,amber,0,.7,.55,armR);
-disc(.55,.7,dark,-2.5,2.85,0,tur);box(.85,1.5,.95,ggreen,-3.15,2,0,tur).rotation.z=-.1;disc(.42,.6,steel,-3.3,1.2,.1,tur);
-// 左腕=ガトリング: 右主砲と同じ砲身長4.4の6砲身クラスタ。クラスタ全体が回転し、扇攻撃では腕ごと薙ぎ払う(titanFanで駆動)。
-// 砲身だけが浮いて見えないよう、前腕ハウジングを前方へ延長し、テーパー状の移行部を介して砲身後端を前腕内部から生やす一体構造にする
-const armL=new THREE.Group();armL.position.set(-3.45,.55,.3);armL.rotation.order='YXZ';tur.add(armL);
-box(1.15,1.3,3.1,gun,0,-.02,.95,armL);cyl(.5,.8,dark,0,.05,-1.15,armL,'x');box(.7,.9,1,dark,0,.72,-.8,armL);
-for(const sd of [-1,1])box(.2,1,2.2,gun,sd*.68,-.02,1.2,armL);
-const trL=new THREE.Mesh(new THREE.CylinderGeometry(.48,.58,1.25,8,1,true),dark);trL.position.set(0,0,2.92);trL.rotation.x=Math.PI/2;armL.add(trL);
-box(.24,.24,2.8,dark,0,-.58,3.3,armL);box(.95,.35,1.6,ggreen,0,.8,.2,armL);
-if(kai)box(1.35,.4,2.6,ggreen,0,.87,.5,armL);
-const gat=new THREE.Group();gat.position.set(0,0,4.35);armL.add(gat);
-for(let bi=0;bi<6;bi++){const ba=bi/6*Math.PI*2;cyl(.13,4.4,dark,Math.cos(ba)*.31,Math.sin(ba)*.31,0,gat,'x')}
-cyl(.2,4.5,steel,0,0,0,gat,'x');cyl(.5,.3,steel,0,0,1.95,gat,'x');cyl(.5,.3,dark,0,0,-1.95,gat,'x');
-const muzL=new THREE.Object3D();muzL.position.set(0,0,6.6);armL.add(muzL);
-bake(armL);bake(gat);o.armL=armL;o.gat=gat;o.muzzleL=muzL;
-box(.3,2.7,2.3,olive,-4.18,1.15,.2,tur).rotation.z=.1;box(.18,2,1.7,ggreen,-4.42,1.15,.2,tur).rotation.z=.1;
-box(.7,.5,.7,dark,-1.55,3.28,-.7,tur);box(.85,.45,.95,gun,-1.55,3.72,-.7,tur);for(const bd of [-.2,.2])cyl(.07,.9,dark,-1.55+bd,3.72,.1,tur,'x');box(.24,.08,.05,eye,-1.55,3.84,-.2,tur);
-box(.8,.35,.8,dark,.35,3.32,.35,tur);box(.95,.5,1,gun,.35,3.72,.4,tur);box(.6,.09,.06,eye,.35,3.8,.92,tur);box(.12,.07,.06,amber,.05,3.64,.92,tur);box(.12,.07,.06,amber,.65,3.64,.92,tur);cyl(.07,.5,steel,.78,4.12,.2,tur);
-// 頭部センサー群: 首元ピボットの独立グループにし、標的へバネ追従させる(titanStepで駆動)
-const hd=new THREE.Group();hd.position.set(0,3.32,.1);hd.rotation.order='YXZ';tur.add(hd);
-box(.62,.34,.62,dark,0,.1,.02,hd);const dome=new THREE.Mesh(new THREE.SphereGeometry(.22,8,6),gun);dome.position.set(-.05,.32,.05);hd.add(dome);box(.3,.07,.05,eye,0,.16,.34,hd);cyl(.05,.5,steel,.24,.42,-.1,hd);bake(hd);o.hd=hd;
-box(.7,2.4,.5,dark,0,2,-1.55,tur);box(1.5,2.2,.22,dark,-1.35,2.1,-1.78,tur).rotation.y=.15;for(let k2=0;k2<5;k2++)box(.16,1.9,.5,steel,-1.95+k2*.3,2.1,-1.98,tur);
-cyl(.68,2.4,gun,1.55,2,-1.8,tur);cyl(.3,.4,dark,1.55,3.38,-1.8,tur);cyl(.09,1.8,steel,1,1.9,-2.3,tur);cyl(.09,1.8,steel,2.1,1.9,-2.3,tur);
-cyl(.16,1.3,dark,2.32,3.3,-1.5,tur).rotation.z=-.2;cyl(.13,1,dark,2.58,3.12,-1.2,tur).rotation.z=-.35;
-// テュポーン改の追加装甲: 胸部前面の積層板、両肩の増設装甲、腰前の垂れ装甲、背部ユニット、腰上の増設板
-if(kai){box(3.1,1.7,.35,olive,-.2,2.25,1.52,tur).rotation.x=-.28;box(2.3,1.05,.3,ggreen,.35,1.2,1.66,tur).rotation.x=-.3;box(1.75,1.05,1.9,olive,3.25,3.35,-.25,tur);box(1.55,.95,1.7,olive,-3.25,3.4,-.25,tur);box(1.3,2.7,1.05,gun,-2.7,2.1,-1.95,tur);box(1.6,1.5,.28,olive,2.35,4.75,1.15,core).rotation.x=.3;box(1.6,1.5,.28,olive,-2.35,4.75,1.15,core).rotation.x=.3;box(3.8,.5,2.2,ggreen,0,6.32,-.2,core)}}
-if(!muz.parent)tur.add(muz);bake(core);bake(tur);o.veh=kind;o.giant=K;o.turret=tur;o.muzzle=muz;o.core=core;o.turBaseY=tur.position.y;o.T={...o.T,range:K.range,sp:K.sp,cd:K.cd};const k=POW(),bf=data.stage===10||data.stage===30||data.stage===35?.9:data.stage===40?1.08:1;o.dmg=K.dmg*(isEx()?k*.6:1)*bf;o.max=o.hp=K.hp*(isEx()?k*.45:1)*bf;o.eva=0;o.grd=.1;o.mass=kind==='titanKai'?12:9;o.body.scale.x=4.4;o.bar.position.y=(kind==='titan'||kind==='titanKai')?11.5:6.8;o.bar.scale.set(4*o.bar.scale.x,2.5,2.5);o.aoe=3;o.fan=kind==='behemoth'?4:6;o.pick=null;o.gph=0;
+if(kind==='behemoth'){tur.add(muz);bake(core);bake(tur);o.turret=tur;o.muzzle=muz;o.core=core;o.turBaseY=tur.position.y}
+else{tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+const P=c=>new THREE.MeshStandardMaterial({color:c,map:tex,metalness:0,roughness:.97,bumpMap:tex,bumpScale:.03});
+const M={paint:P(c),plate:P(shade(c,.75)),dark:L(0x25292c),steel:L(0x8d969c),eye:B(0xff2010),red:L(0x8a2a1c),paintKai:P(0x31363a),plateKai:P(0x232527)};
+buildTitan(o,kind==='titanKai',M);
+o.tlegs.forEach(l=>{bake(l.h);bake(l.k);bake(l.a)});bake(o.core);bake(o.turret);bake(o.armR);bake(o.armL);bake(o.gat);bake(o.hd);if(o.tubes)bake(o.tubes);
+o.coreBaseY=o.core.position.y;o.armL.rotation.order='YXZ';o.hd.rotation.order='YXZ'}
+o.veh=kind;o.giant=K;o.T={...o.T,range:K.range,sp:K.sp,cd:K.cd};const k=POW(),bf=data.stage===10||data.stage===30||data.stage===35?.9:data.stage===40?1.08:1;o.dmg=K.dmg*(isEx()?k*.6:1)*bf;o.max=o.hp=K.hp*(isEx()?k*.45:1)*bf;o.eva=0;o.grd=.1;o.mass=kind==='titanKai'?12:9;o.body.scale.x=4.4;o.bar.position.y=kind==='titanKai'?14.2:kind==='titan'?11.6:6.8;o.bar.scale.set(4*o.bar.scale.x,2.5,2.5);o.aoe=3;o.fan=kind==='behemoth'?4:6;o.pick=null;o.gph=0;
 const b=banner(K.n+' 出現');setTimeout(()=>b.remove(),3200)}
 // 扇状の近接攻撃(予告つき)
 function fanStep(u,fight,dt){const p=u.g.position;if((u.fan-=dt)>0)return;const t=fight.find(e=>flat(p,e.g.position)<12&&los(p,e.g.position));if(!t)return;u.fan=u.giant.fanCd;const a=Math.atan2(t.g.position.x-p.x,t.g.position.z-p.z),m=new THREE.Mesh(new THREE.RingGeometry(2,12,24,1,-1,2),new THREE.MeshBasicMaterial({color:0xff5010,transparent:true,depthWrite:false,side:THREE.DoubleSide}));m.rotation.set(-Math.PI/2,0,a-Math.PI/2);m.position.set(p.x,hgt(p.x,p.z)+.35,p.z);S.add(m);zones.push({m,p:p.clone(),r:12,a,dmg:u.giant.fanDmg*(isEx()?POW()*.6:1),t:1.1,u})}
@@ -882,12 +913,13 @@ if(s.t<=0){u.swp=null;u.swpTwT=0;u.fan=K.fanCd}}
 // テュポーン種の歩行・姿勢・照準: 通常機の歩き方(接地固定+2骨IK+着地インパルス+バネ補間)を、動作速度は通常機の約半分で適用する。
 // 足裏は着地したワールド座標へ離地まで固定し、踏み替え判定は通常機と同じ「支持脚が届く範囲を超える前」に行うため接地滑りが出ない
 function titanStep(u,fight,dt){const K=u.giant,p=u.g.position,H=u.g.rotation.y,sn=Math.sin(H),cs=Math.cos(H),spd=u.v.length();
-const L1=2.75,L2=2.7,HIPY=5.4,STF=[.8,-1.2];
-if(!u.tfp){u.tfp=[null,null];u.tsw=[null,null];u.tfy=[H,H];u.tSm=[[0,.3],[0,.3]];u.tlz=[null,null];u.tBob=0;u.tBobV=0;u.turOff=0;u.swpTw=0;u.swpTwT=0;u.hYawT=0;u.hPitT=.1;u.hYawV=0;u.hPitV=0;u.tLv=0;
-for(let i=0;i<2;i++){const sx=i?1.9:-1.9,lz=STF[i],fx=p.x+sx*cs+lz*sn,fz=p.z-sx*sn+lz*cs;u.tfp[i]={x:fx,z:fz,y:hgt(fx,fz)}}}
+const RST=u.tlegs[0].h.userData.rest,L1=RST.L1,L2=RST.L2,HIPY=RST.hipY,ANKY=RST.ankleY,STF=[.8,-1.2];
+const R1A=Math.atan2(-Math.sin(RST.a1),-Math.cos(RST.a1)),R2A=Math.atan2(-Math.sin(RST.a2),-Math.cos(RST.a2));
+if(!u.tfp){u.tfp=[null,null];u.tsw=[null,null];u.tfy=[H,H];u.tSm=[[R1A,R2A-R1A],[R1A,R2A-R1A]];u.tlz=[null,null];u.tBob=0;u.tBobV=0;u.turOff=0;u.swpTw=0;u.swpTwT=0;u.hYawT=0;u.hPitT=.1;u.hYawV=0;u.hPitV=0;u.tLv=0;
+for(let i=0;i<2;i++){const sx=i?2.43:-2.43,lz=STF[i],fx=p.x+sx*cs+lz*sn,fz=p.z-sx*sn+lz*cs;u.tfp[i]={x:fx,z:fz,y:hgt(fx,fz)}}}
 // 歩幅目標は「脛が膝より前へ出ない」拘束(hip+knee>=.05、通常機の歩行ルール)の内側に収める: 届かない目標を置くとIKが飽和して足が滑るため、
 // 歩幅は控えめにし、速度は歩数で稼ぐ(超重量級らしく遅く重い歩調になる)
-const des=i=>{const sx=i?1.9:-1.9,fw=u.v.x*sn+u.v.z*cs,lz=STF[i]+fw*.55;return{x:p.x+sx*cs+lz*sn+u.v.x*.3,z:p.z-sx*sn+lz*cs+u.v.z*.3}};
+const des=i=>{const sx=i?2.43:-2.43,fw=u.v.x*sn+u.v.z*cs,lz=STF[i]+fw*.55;return{x:p.x+sx*cs+lz*sn+u.v.x*.3,z:p.z-sx*sn+lz*cs+u.v.z*.3}};
 for(let i=0;i<2;i++){const sw=u.tsw[i];
 if(sw){sw.t+=dt;const e0=Math.min(1,sw.t/sw.dur),e=e0*e0*(3-2*e0),fx=sw.fx+(sw.tx-sw.fx)*e,fz=sw.fz+(sw.tz-sw.fz)*e;u.tfp[i]={x:fx,z:fz,y:hgt(fx,fz)+Math.sin(Math.PI*e0)*1.15};
 if(e0>=1){u.tsw[i]=null;u.tfp[i].y=hgt(u.tfp[i].x,u.tfp[i].z);u.tfy[i]=H;u.tBobV-=1.05;play('step0',u.tfp[i],1,.5);quake(u.tfp[i],.55);puff(u.tfp[i],H);
@@ -901,15 +933,15 @@ if(osw&&crit&&oprog<.85)osw.t=Math.max(osw.t,osw.dur-.22);
 if((!osw||oprog>.35||crit)&&(crit||err>(spd>.3?clamp(1.1+spd*.8,1.3,2.4):.8)||yawErr>.34)){const dur=clamp(.55+err*.22,.85,1.6);u.tsw[i]={t:0,dur,fx:fp.x,fz:fp.z,tx:d0.x+u.v.x*dur*.3,tz:d0.z+u.v.z*dur*.3}}}}
 // 到達可能性: 脚の全長(5.45)に対し股関節高(5.4)が高く、歩幅分の前後オフセットが付くと幾何学的に届かなくなる。
 // 通常機と同じく、届かない分は付け根ごと機体を沈めて解が存在する状態を保つ(沈みは脚・骨盤・砲塔へ一体で適用し、部位間のズレは作らない)
-const FV=u.tlegs.map((L,i)=>{const fp=u.tfp[i],sx=i?1.9:-1.9;let F=clamp((fp.x-p.x)*sn+(fp.z-p.z)*cs,-5.2,5.2),lx=(fp.x-p.x)*cs-(fp.z-p.z)*sn;const V=hgt(p.x+sx*cs,p.z-sx*sn)+HIPY-fp.y;
+const FV=u.tlegs.map((L,i)=>{const fp=u.tfp[i],sx=i?2.43:-2.43;let F=clamp((fp.x-p.x)*sn+(fp.z-p.z)*cs,-5.2,5.2),lx=(fp.x-p.x)*cs-(fp.z-p.z)*sn;const V=hgt(p.x+sx*cs,p.z-sx*sn)+HIPY-fp.y-ANKY;
 if(u.tlz[i]&&!u.tsw[i]){const z0=u.tlz[i];F+=((z0.x-p.x)*sn+(z0.z-p.z)*cs-F)*z0.b;lx+=((z0.x-p.x)*cs-(z0.z-p.z)*sn-lx)*z0.b;z0.b-=dt*5;if(z0.b<=0)u.tlz[i]=null}
 return{F,V,lx}});
-let sinkT=0;for(const q of FV){const vn=Math.sqrt(Math.max(5.3*5.3-q.F*q.F,1));if(q.V>vn)sinkT=Math.max(sinkT,q.V-vn)}
+let sinkT=0;for(const q of FV){const vn=Math.sqrt(Math.max((L1+L2-.07)*(L1+L2-.07)-q.F*q.F,1));if(q.V>vn)sinkT=Math.max(sinkT,q.V-vn)}
 // 沈み量も減衰追従させる: 目標の段階変化がそのまま支持脚のIK目標と機体高のジャンプにならないようにする(モーション補完)
 u.tSinkS=(u.tSinkS||0)+(sinkT-(u.tSinkS||0))*Math.min(1,dt*4.5);const sink=u.tSinkS;u.tSink=sink;
 u.tlegs.forEach((L,i)=>{const fp=u.tfp[i],F=FV[i].F,V=FV[i].V-sink,D=clamp(Math.hypot(F,V),2.1,L1+L2-.07);L.h.position.y=HIPY-sink;
 // 旋回で足裏が横へねじれて滑らないよう、通常機と同じ股関節の横スライドで接地点の横ずれを吸収する(可動域は機体比で拡大)
-L.h.position.x=(i?1:-1)>0?clamp(FV[i].lx,.8,3):clamp(FV[i].lx,-3,-.8);
+L.h.position.x=(i?1:-1)>0?clamp(FV[i].lx,1.5,3.35):clamp(FV[i].lx,-3.35,-1.5);
 const knee=clamp(Math.acos(clamp((D*D-L1*L1-L2*L2)/(2*L1*L2),-1,1)),.15,1.5),at=Math.atan2(-F,V),al=Math.acos(clamp((L1*L1+D*D-L2*L2)/(2*L1*D),-1,1));let hip=clamp(at-al,-1.6,1.2);
 // 脛の拘束(膝が最前点となり脛・足先が膝より前に出ない)は「足を前に出す時」=スイング中のルール。支持期にまで適用すると
 // 脚長に対して歩幅が大きいテュポーン種ではIKが届かなくなり足が滑るため、支持期は幾何どおり解き、極端な脛前傾(-.55)だけ抑える
@@ -918,23 +950,24 @@ const shMin=u.tsw[i]?.05:-.55;if(hip+knee<shMin)hip=shMin-knee;
 const s=u.tSm[i];
 if(u.tsw[i]){const kk=Math.min(1,dt*13);s[0]+=turnTo(0,hip-s[0],9)*kk;s[1]+=(knee-s[1])*kk}
 else{const kk=Math.min(1,dt*8);s[1]+=(knee-s[1])*kk;const Dk=Math.sqrt(Math.max(L1*L1+L2*L2+2*L1*L2*Math.cos(s[1]),.5)),ak=Math.acos(clamp((L1*L1+Dk*Dk-L2*L2)/(2*L1*Dk),-1,1));s[0]=clamp(Math.atan2(-F,V)-ak,-1.6,1.2);if(s[0]+s[1]<-.55)s[0]=-.55-s[1]}
-L.h.rotation.x=s[0];L.k.rotation.x=s[1];L.a.rotation.x=-(s[0]+s[1])});
+L.h.rotation.x=s[0]-R1A;L.k.rotation.x=s[1]-(R2A-R1A);L.a.rotation.x=-(s[0]+s[1])+R2A});
 // 上半身: 着地インパルスで沈むバネ(一歩ごとの振動。歩行中ずっと揺れる連続波にはしない)+加速度への遅れ傾き
 u.tBobV+=(-52*u.tBob-11.5*u.tBobV)*dt;u.tBob=clamp(u.tBob+u.tBobV*dt,-.3,.12);
-const bobY=u.tBob*.4-(u.tSink||0);u.core.position.y=bobY;u.turret.position.y=(u.turBaseY||6.2)+bobY;
+const bobY=u.tBob*.4-(u.tSink||0);u.core.position.y=(u.coreBaseY||0)+bobY;u.turret.position.y=(u.turBaseY||6.2)+bobY;
 const acc=dt?(spd-u.tLv)/dt:0;u.tLv=spd;u.core.rotation.x=u.turret.rotation.x=clamp(-acc*.006,-.035,.035)+u.tBob*.05;
 // 照準: 円範囲の予告点>現在の標的。砲塔ヨーの追加オフセットと右腕主砲の俯仰で主砲を目標/着弾範囲へ向ける(回転は減衰追従で通常機の約半速)
 if(u.aimPt&&(u.aimPt.t-=dt)<=0)u.aimPt=null;
 const tp=u.aimPt?u.aimPt:(u.tgt&&u.tgt.hp>0?{x:u.tgt.g.position.x,z:u.tgt.g.position.z,y:u.tgt.g.position.y+1.6}:null);
 let offT=0,pitR=0;
-if(tp){const wy=Math.atan2(tp.x-p.x,tp.z-p.z),td2=Math.max(4,Math.hypot(tp.x-p.x,tp.z-p.z));offT=clamp(turnTo(0,wy-(H+u.body.rotation.y),9),-.85,.85);pitR=clamp(Math.atan2((p.y+6.85)-(tp.y==null?hgt(tp.x,tp.z)+.4:tp.y),td2),-.1,.38)}
+if(tp){const wy=Math.atan2(tp.x-p.x,tp.z-p.z),td2=Math.max(4,Math.hypot(tp.x-p.x,tp.z-p.z));offT=clamp(turnTo(0,wy-(H+u.body.rotation.y),9),-.85,.85);pitR=clamp(Math.atan2((p.y+5.95)-(tp.y==null?hgt(tp.x,tp.z)+.4:tp.y),td2),-.1,.38)}
 u.turOff+=(offT-u.turOff)*Math.min(1,dt*2.6);
 // 掃射時の上半身のひねり: 目標角(u.swpTwT)へ減衰追従させ、砲塔ヨーへ合成する。胴体(core)もその1/4だけ同方向へ捻り、砲塔はひねり方向へ僅かに傾ける
 u.swpTw=(u.swpTw||0)+((u.swpTwT||0)-(u.swpTw||0))*Math.min(1,dt*3.4);u.turret.rotation.y+=u.turOff+u.swpTw;u.core.rotation.y=u.swpTw*.25;u.turret.rotation.z=-u.swpTw*.3;
+if(u.tubes){if(u.salvoT>0)u.salvoT-=dt;const st=u.salvoT||0;u.tubes.rotation.x=.45*Math.min(clamp((1.6-st)/.3,0,1),clamp(st/.5,0,1))}
 if(u.armR)u.armR.rotation.x+=(pitR-u.armR.rotation.x)*Math.min(1,dt*3);
 // 頭部センサー: 標的の中心をバネ減衰で追従(通常機の頭部追従と同じ方式・約半速)。無標的時はゆっくり走査
 if(u.hd){let ry,rp;
-if(tp){const td2=Math.max(4,Math.hypot(tp.x-p.x,tp.z-p.z));ry=clamp(turnTo(0,Math.atan2(tp.x-p.x,tp.z-p.z)-(H+u.turret.rotation.y),9),-1.2,1.2);rp=clamp(Math.atan2((p.y+9.55)-((tp.y==null?hgt(tp.x,tp.z):tp.y)+1),td2),-.25,.55)}
+if(tp){const td2=Math.max(4,Math.hypot(tp.x-p.x,tp.z-p.z));ry=clamp(turnTo(0,Math.atan2(tp.x-p.x,tp.z-p.z)-(H+u.turret.rotation.y),9),-1.2,1.2);rp=clamp(Math.atan2((p.y+9.6)-((tp.y==null?hgt(tp.x,tp.z):tp.y)+1),td2),-.25,.55)}
 else{ry=Math.sin(u.clock*.45)*.4;rp=.12}
 const hk=17,hc=2*Math.sqrt(hk)*.92,dy=turnTo(0,ry-u.hYawT,9);u.hYawV+=(hk*dy-hc*u.hYawV)*dt;u.hYawT=clamp(u.hYawT+u.hYawV*dt,-1.2,1.2);
 const dp=rp-u.hPitT;u.hPitV+=(hk*dp-hc*u.hPitV)*dt;u.hPitT=clamp(u.hPitT+u.hPitV*dt,-.25,.55);
@@ -942,9 +975,13 @@ u.hd.rotation.y=u.hYawT;u.hd.rotation.x=u.hPitT}
 titanFan(u,fight,dt)}
 function giantStep(u,fight,dt){const K=u.giant,v=u.v.length();if(K.huge){if(u.veh==='behemoth'){fanStep(u,fight,dt);if(v>.2){const was=Math.sin(u.gph);u.gph+=dt*2.4;if(was*Math.sin(u.gph)<0){play('step0',u.g.position,1,.4);quake(u.g.position,.5)}}}else titanStep(u,fight,dt)}
 if(v>.2&&!K.huge){const was=Math.sin(u.gph*1);u.gph+=dt*(K.legs===2?5:3.2);if(was*Math.sin(u.gph)<0){play('step0',u.g.position,K.s>1?1:.6,K.s>1?.55:.8);if(K.s>1)quake(u.g.position,.35)}}
-if(!K.huge)u.gl.forEach((l,i)=>{const lift=v>.2?Math.max(0,Math.sin(u.gph+((i%2)^(i>>1&1))*Math.PI)):0;if(K.legs===2){l.rotation.x=lift*.5*(1)-.1;l.position.y=lift*.3}else{l.position.y=lift*.6*K.s;l.rotation.y=lift*.15*(i%2?1:-1)}});
+if(!K.huge&&!u.hlegs)u.gl.forEach((l,i)=>{const lift=v>.2?Math.max(0,Math.sin(u.gph+((i%2)^(i>>1&1))*Math.PI)):0;if(K.legs===2){l.rotation.x=lift*.5*(1)-.1;l.position.y=lift*.3}else{l.position.y=lift*.6*K.s;l.rotation.y=lift*.15*(i%2?1:-1)}});
+// ハウンド: 砲塔だけが遅れ付き(dt*4)で敵を追い、胴の向きは移動に従う。歩行は股・膝・足首も連動させる(回避は付けない)
+if(u.hlegs){u.hlegs.forEach((l,i)=>{const ph2=u.gph+i*Math.PI,lift=v>.2?Math.max(0,Math.sin(ph2)):0;l.h.rotation.x=v>.2?Math.sin(ph2)*.3:0;l.k.rotation.x=lift*.55;l.a.rotation.x=-(l.h.rotation.x+l.k.rotation.x)*.75});
+if(u.hTur===undefined)u.hTur=u.turret.rotation.y;let want=u.body.rotation.y;if(u.tgt&&u.tgt.hp>0)want=turnTo(0,Math.atan2(u.tgt.g.position.x-u.g.position.x,u.tgt.g.position.z-u.g.position.z)-u.g.rotation.y,9);u.hTur+=turnTo(0,want-u.hTur,9)*Math.min(1,dt*4);u.turret.rotation.y=u.hTur}
 // 円範囲攻撃: テュポーン種は主砲の照準点(aimPt)を記録して砲をそちらへ向ける。テュポーン改は新規攻撃として最大3点への同時砲撃を行う
-if((u.aoe-=dt)<0&&fight.length){u.aoe=K.ai*(.8+Math.random()*.5);const mkZ=t=>{const p=t.g.position.clone();const m=new THREE.Mesh(new THREE.RingGeometry(K.r*.86,K.r,32),new THREE.MeshBasicMaterial({color:0xff3020,transparent:true,depthWrite:false,side:THREE.DoubleSide}));m.rotation.x=-Math.PI/2;m.position.set(p.x,hgt(p.x,p.z)+.3,p.z);S.add(m);zones.push({m,p,r:K.r,dmg:K.aoe*POW(),t:1.3,u})};const t=fight[Math.random()*fight.length|0];mkZ(t);if(K.huge)u.aimPt={x:t.g.position.x,z:t.g.position.z,y:t.g.position.y+1.6,t:1.6};if(u.veh==='titanKai'){const rest=fight.filter(e=>e!==t&&e.hp>0);for(let i2=0;i2<2&&rest.length;i2++)mkZ(rest.splice(Math.random()*rest.length|0,1)[0])}}}
+if((u.aoe-=dt)<0&&fight.length){u.aoe=K.ai*(.8+Math.random()*.5);const mkZ=t=>{const p=t.g.position.clone();const m=new THREE.Mesh(new THREE.RingGeometry(K.r*.86,K.r,32),new THREE.MeshBasicMaterial({color:0xff3020,transparent:true,depthWrite:false,side:THREE.DoubleSide}));m.rotation.x=-Math.PI/2;m.position.set(p.x,hgt(p.x,p.z)+.3,p.z);S.add(m);zones.push({m,p,r:K.r,dmg:K.aoe*POW(),t:1.3,u})};const t=fight[Math.random()*fight.length|0];mkZ(t);if(K.huge)u.aimPt={x:t.g.position.x,z:t.g.position.z,y:t.g.position.y+1.6,t:1.6};if(u.veh==='titanKai'){const tgts=[t],rest=fight.filter(e=>e!==t&&e.hp>0);for(let i2=0;i2<2&&rest.length;i2++){const tt=rest.splice(Math.random()*rest.length|0,1)[0];tgts.push(tt);mkZ(tt)}
+if(u.tubeTips){u.salvoT=1.6;tgts.forEach((tt,i2)=>{const fp3=u.tubeTips[Math.min(i2,u.tubeTips.length-1)].getWorldPosition(new THREE.Vector3()),m3=new THREE.Mesh(new THREE.SphereGeometry(.3,8,6),new THREE.MeshBasicMaterial({color:0xffd070}));m3.position.copy(fp3);S.add(m3);salvoFx.push({m:m3,t:0,from:fp3,to:new THREE.Vector3(tt.g.position.x,hgt(tt.g.position.x,tt.g.position.z)+.4,tt.g.position.z)})})}}}}
 // 敵の車両(戦車・装甲車): ロボットより脆い
 function vehicle(o,kind){const g=o.g,tank=kind==='tank',hull=L(army()[1]),dark=L(0x25292c),sub=L(shade(army()[1],.65));[o.body,o.pel,...o.legs.map(l=>l.hip)].forEach(c=>g.remove(c));
 const base=new THREE.Group(),tur=new THREE.Group(),muz=new THREE.Object3D();g.add(base,tur);box(tank?2:1.7,tank?.6:.9,tank?3:2.8,hull,0,tank?.8:1,0,base);box(tank?1.7:1.5,.3,.8,sub,0,tank?1.15:1.5,1.1,base).rotation.x=.45;
